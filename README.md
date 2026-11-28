@@ -425,6 +425,19 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 WorkflowForge officially supports the three most recent stable Python minor releases (N-2). The current supported versions are Python 3.13, 3.14, and 3.15. When a new stable minor release becomes available, the oldest supported minor version is retired in a subsequent WorkflowForge release. Pre-release Python versions are outside official support.
 
+### Downstream CI migration
+
+The default Python matrix in both CI templates now targets Python 3.13–3.15. This changes generated pipelines when callers omit `python_versions`. WorkflowForge's installation requirement is independent of the Python versions that downstream projects test. To retain existing coverage, explicitly pass your project's supported versions, for example:
+
+```python
+from workflowforge.templates import python_ci_template
+from workflowforge.azure_devops import python_ci_template_azure
+
+versions = ["3.11", "3.12", "3.13"]
+python_ci_template(python_versions=versions)
+python_ci_template_azure(python_versions=versions)
+```
+
 [license-badge]: https://img.shields.io/badge/License-MIT-yellow.svg
 [license-url]: https://opensource.org/licenses/MIT
 [maintained-badge]: https://img.shields.io/badge/maintained%20by-Brainy%20Nimbus-8A2BE2?style=flat
@@ -445,16 +458,3 @@ WorkflowForge officially supports the three most recent stable Python minor rele
 [testpypi-url]: https://test.pypi.org/project/workflowforge/
 [tests-badge]: https://github.com/brainynimbus/workflowforge/workflows/Publish%20WorkflowForge%20to%20PyPI/badge.svg
 [tests-url]: https://github.com/brainynimbus/workflowforge/actions
-
-### Downstream CI migration
-
-The default Python matrix in both CI templates now targets Python 3.13–3.15. This changes generated pipelines when callers omit `python_versions`. WorkflowForge's installation requirement is independent of the Python versions that downstream projects test. To retain existing coverage, explicitly pass your project's supported versions, for example:
-
-```python
-from workflowforge.templates import python_ci_template
-from workflowforge.azure_devops import python_ci_template_azure
-
-versions = ["3.11", "3.12", "3.13"]
-python_ci_template(python_versions=versions)
-python_ci_template_azure(python_versions=versions)
-```
