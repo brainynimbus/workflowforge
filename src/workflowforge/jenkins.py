@@ -4,6 +4,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from .pinning import check_jenkins
+
 
 class JenkinsStage(BaseModel):
     """Represents a Jenkins pipeline stage."""
@@ -122,6 +124,7 @@ class JenkinsPipeline(BaseModel):
 
     def to_jenkinsfile(self) -> str:
         """Convert to Jenkinsfile format."""
+        check_jenkins(self.model_dump())
         lines = []
 
         # WorkflowForge comment
@@ -240,19 +243,11 @@ class JenkinsPipeline(BaseModel):
         lines.append(f"{prefix}}}")
         return lines
 
-    def generate_readme(self, use_ai: bool = True, ai_model: str = "llama3.2") -> str:
-        """Generate README documentation for this pipeline.
+    def generate_readme(self) -> str:
+        """Generate deterministic README documentation."""
+        from .documentation import generate_workflow_readme
 
-        Args:
-            use_ai: Whether to use AI generation (requires Ollama)
-            ai_model: AI model to use for generation
-
-        Returns:
-            Generated README content
-        """
-        from .ai_documentation import generate_workflow_readme
-
-        return generate_workflow_readme(self.to_jenkinsfile(), "jenkins", use_ai)
+        return generate_workflow_readme(self.to_jenkinsfile(), "jenkins")
 
     def generate_diagram(self, output_format: str = "png") -> str:
         """Generate visual diagram of this pipeline.
@@ -272,7 +267,6 @@ class JenkinsPipeline(BaseModel):
         self,
         filepath: str = "Jenkinsfile",
         generate_readme: bool = False,
-        use_ai: bool = True,
         generate_diagram: bool = True,
     ) -> None:
         """Save pipeline to Jenkinsfile.
@@ -281,16 +275,22 @@ class JenkinsPipeline(BaseModel):
             filepath: Path to save the Jenkinsfile (default: Jenkinsfile)
                      Note: Jenkins typically expects 'Jenkinsfile' (no extension)
             generate_readme: Whether to also generate a README file
-            use_ai: Whether to use AI for README generation
             generate_diagram: Whether to generate visual diagram
         """
+        content = self.to_jenkinsfile()
         with open(filepath, "w", encoding="utf-8") as f:
-            f.write(self.to_jenkinsfile())
+            f.write(content)
 
         if generate_readme:
-            readme_path = filepath.replace("Jenkinsfile", "Jenkinsfile_README.md")
-            with open(readme_path, "w", encoding="utf-8") as f:
-                f.write(self.generate_readme(use_ai=use_ai))
+            from pathlib import Path
+
+            from .documentation import generate_workflow_readme
+
+            path = Path(filepath)
+            readme_path = path.with_name(f"{path.stem}_README.md")
+            readme_path.write_text(
+                generate_workflow_readme(content, "jenkins"), encoding="utf-8"
+            )
 
         if generate_diagram:
             diagram_path = self.generate_diagram()
