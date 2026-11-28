@@ -1,0 +1,169 @@
+"""Exercise compilation and its filesystem and command-line contracts."""
+
+import subprocess
+import sys
+from unittest.mock import patch
+
+import pytest
+import yaml
+
+from workflowforge.cli import main
+
+GITHUB = """from workflowforge import github_actions as gh
+
+def build_pipeline():
+    workflow = gh.workflow(name="CI", on=gh.on_push())
+    workflow.add_job("test", gh.job(runs_on="ubuntu-latest").add_step(gh.run("echo ok")))
+    return workflow
+"""
+JENKINS = """from workflowforge import jenkins_platform as j
+pipeline = j.pipeline().add_stage(j.stage("Build").add_step("echo 'ok'"))
+"""
+CODEBUILD = """from workflowforge import aws_codebuild as cb
+pipeline = cb.buildspec().set_build_phase(cb.phase().add_command("echo ok"))
+"""
+AZURE = """from workflowforge import azure_devops as ado
+pipeline = ado.pipeline().add_job(ado.job("test").add_step(ado.script("echo ok")))
+"""
+
+
+@pytest.mark.parametrize(
+    ("source", "filename", "marker"),
+    [
+        (GITHUB, "pipeline.yml", "jobs:"),
+        (JENKINS, "Jenkinsfile", "stage('Build')"),
+        (CODEBUILD, "buildspec.yml", "phases:"),
+        (AZURE, "pipeline.yml", "jobs:"),
+    ],
+)
+def test_compile_provider(tmp_path, source, filename, marker):
+    path = tmp_path / "pipeline.py"
+    path.write_text(source)
+    assert main(["compile", str(path), "--strict", "--readme"]) == 0
+    output = tmp_path / filename
+    assert marker in output.read_text()
+    assert output.read_text() in (tmp_path / (output.stem + "_README.md")).read_text()
+    if output.suffix == ".yml":
+        assert isinstance(yaml.safe_load(output.read_text()), dict)
+
+
+def test_recursive_directory_preserves_tree(tmp_path):
+    root = tmp_path / "pipelines"
+    root.mkdir()
+    (root / "ci.py").write_text(GITHUB)
+    (root / "_helper.py").write_text("raise RuntimeError('not a pipeline')")
+    (root / ".venv").mkdir()
+    (root / ".venv" / "bad.py").write_text("raise RuntimeError('ignored')")
+    nested = root / "nested"
+    nested.mkdir()
+    (nested / "build.py").write_text(CODEBUILD)
+    output = tmp_path / "generated"
+    assert main(["compile", str(root), "--output-dir", str(output)]) == 0
+    assert (output / "ci.yml").exists()
+    assert not (output / "nested").exists()
+    assert main(["compile", str(root), "--recursive", "--output-dir", str(output)]) == 0
+    assert (output / "nested" / "buildspec.yml").exists()
+
+
+def test_dry_run_never_writes_outputs(tmp_path, capsys):
+    source = tmp_path / "ci.py"
+    source.write_text(GITHUB)
+    output = tmp_path / "generated"
+    assert (
+        main(
+            [
+                "compile",
+                str(source),
+                "--dry-run",
+                "--output-dir",
+                str(output),
+                "--diagram",
+                "--readme",
+                "--checkov",
+            ]
+        )
+        == 0
+    )
+    assert "jobs:" in capsys.readouterr().out
+    assert not output.exists()
+
+
+def test_collision_detected_before_writing(tmp_path):
+    for name in ("first.py", "second.py"):
+        (tmp_path / name).write_text(JENKINS)
+    assert main(["compile", str(tmp_path)]) == 1
+    assert not (tmp_path / "Jenkinsfile").exists()
+
+
+def test_strict_validation_and_pinning(tmp_path):
+    source = tmp_path / "ci.py"
+    source.write_text(
+        "from workflowforge import github_actions as gh\npipeline = gh.workflow(name='CI', on=gh.on_push())"
+    )
+    assert main(["compile", str(source), "--strict"]) == 1
+    assert not source.with_suffix(".yml").exists()
+    source.write_text(
+        GITHUB.replace('gh.run("echo ok")', 'gh.action("actions/checkout@v4")')
+    )
+    assert main(["compile", str(source), "--strict"]) == 1
+    assert not source.with_suffix(".yml").exists()
+    assert main(["compile", str(source)]) == 0
+    assert "WARNING (WorkflowForge pinning)" in source.with_suffix(".yml").read_text()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "pass",
+        "raise RuntimeError('boom')",
+        "raise SystemExit(2)",
+        "def build_pipeline(): return None",
+    ],
+)
+def test_invalid_source(tmp_path, content):
+    source = tmp_path / "invalid.py"
+    source.write_text(content)
+    assert main(["compile", str(source)]) == 1
+    assert not source.with_suffix(".yml").exists()
+
+
+def test_local_helper_and_main_guard(tmp_path):
+    (tmp_path / "_helper.py").write_text(GITHUB)
+    source = tmp_path / "ci.py"
+    source.write_text(
+        "from _helper import build_pipeline\nif __name__ == '__main__':\n    raise RuntimeError('must not execute main')\n"
+    )
+    assert main(["compile", str(tmp_path)]) == 0
+
+
+def test_checkov_optional_and_diagram_output(tmp_path):
+    source = tmp_path / "ci.py"
+    source.write_text(GITHUB)
+    with (
+        patch("workflowforge.cli.shutil.which", return_value=None),
+        patch("subprocess.run", side_effect=FileNotFoundError),
+    ):
+        assert main(["compile", str(source), "--diagram", "--checkov"]) == 0
+    assert (tmp_path / "ci_diagram.dot").is_file()
+
+
+def test_reject_symlink_output(tmp_path):
+    source = tmp_path / "ci.py"
+    source.write_text(GITHUB)
+    target = tmp_path / "other.yml"
+    target.write_text("untouched")
+    source.with_suffix(".yml").symlink_to(target)
+    assert main(["compile", str(source)]) == 1
+    assert target.read_text() == "untouched"
+
+
+def test_module_entrypoint(tmp_path):
+    source = tmp_path / "ci.py"
+    source.write_text(GITHUB)
+    result = subprocess.run(
+        [sys.executable, "-m", "workflowforge.cli", "compile", str(source)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert source.with_suffix(".yml").exists()

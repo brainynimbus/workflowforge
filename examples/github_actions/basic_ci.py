@@ -6,7 +6,7 @@ Basic GitHub Actions CI pipeline using new modular imports.
 from workflowforge import github_actions
 
 
-def main():
+def build_pipeline() -> github_actions.Workflow:
     # Create workflow using snake_case
     workflow = github_actions.workflow(
         name="Basic CI Pipeline", on=github_actions.on_push(branches=["main"])
@@ -26,6 +26,11 @@ def main():
 
     # Add job to workflow
     workflow.add_job("test", job)
+    return workflow
+
+
+def main() -> None:
+    workflow = build_pipeline()
 
     # Save workflow
     workflow.save("examples/github_actions/basic_ci.yml")

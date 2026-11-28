@@ -6,7 +6,7 @@ Node.js application build with AWS CodeBuild using new modular imports.
 from workflowforge import aws_codebuild
 
 
-def main():
+def build_pipeline() -> aws_codebuild.BuildSpec:
     # Create BuildSpec using snake_case
     spec = aws_codebuild.buildspec()
 
@@ -34,6 +34,11 @@ def main():
     # Set artifacts
     artifacts_obj = aws_codebuild.artifacts(["dist/**/*"])
     spec.set_artifacts(artifacts_obj)
+    return spec
+
+
+def main() -> None:
+    spec = build_pipeline()
 
     # Save buildspec
     spec.save("examples/codebuild/buildspec.yml")

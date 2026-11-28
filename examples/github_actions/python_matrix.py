@@ -6,7 +6,7 @@ Python matrix testing with GitHub Actions using new modular imports.
 from workflowforge import github_actions
 
 
-def main():
+def build_pipeline() -> github_actions.Workflow:
     # Create workflow
     workflow = github_actions.workflow(
         name="Python Matrix Testing",
@@ -43,6 +43,11 @@ def main():
     job.add_step(github_actions.run("pytest tests/"))
 
     workflow.add_job("test", job)
+    return workflow
+
+
+def main() -> None:
+    workflow = build_pipeline()
 
     # Save workflow
     workflow.save("examples/github_actions/python_matrix.yml")

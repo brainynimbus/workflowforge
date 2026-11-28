@@ -7,6 +7,7 @@ def generate_workflow_readme(workflow_content: str, platform: str = "github") ->
         "github": "GitHub Actions",
         "jenkins": "Jenkins Pipeline",
         "codebuild": "AWS CodeBuild",
+        "azure": "Azure DevOps",
     }.get(platform, platform.title())
 
     language = "groovy" if platform == "jenkins" else "yaml"
