@@ -424,18 +424,42 @@ MIT License - see [LICENSE](LICENSE) for details.
 ## Logging
 
 WorkflowForge uses Python's standard logging library for operational messages.
-It does not configure the root logger or add output handlers. Applications can
-enable messages and choose their format and destination:
+By default, INFO, WARNING, ERROR and CRITICAL messages are emitted to stderr
+using the library's own logger. DEBUG is disabled unless explicitly enabled.
+The root logger is not modified and messages are not propagated to it by
+default, avoiding duplicate output.
+
+```text
+[INFO] WorkflowForge: Workflow diagram saved: ci.png
+[WARNING] WorkflowForge: Checkov not found; skipping scan.
+```
+
+Applications can change the library's log level:
 
 ```python
 import logging
 
-logging.basicConfig(level=logging.INFO)
-logging.getLogger("workflowforge").setLevel(logging.INFO)
+logging.getLogger("workflowforge").setLevel(logging.DEBUG)
 ```
 
-Diagram creation is logged at INFO and skipped or unsuccessful optional scans at
-WARNING. The library no longer prints these messages directly to stdout.
+To route WorkflowForge messages through the application's root logging
+configuration instead, replace the default handler and enable propagation:
+
+```python
+import logging
+import workflowforge
+
+logger = logging.getLogger("workflowforge")
+logger.handlers.clear()
+logger.setLevel(logging.NOTSET)
+logger.propagate = True
+logging.basicConfig(level=logging.INFO)
+```
+
+Existing handlers configured for the WorkflowForge logger before importing the
+package are preserved. Diagram creation is logged at INFO and skipped or
+unsuccessful optional scans at WARNING. Library diagnostics are not written
+directly to stdout.
 
 ## Python support policy
 
