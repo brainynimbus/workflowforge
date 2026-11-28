@@ -82,7 +82,7 @@ job = gh.job(runs_on="ubuntu-latest")
 # Emits PinningWarning when the workflow is generated:
 job.add_step(gh.action("actions/checkout@v4"))
 # Verified immutable reference for the same action version:
-job.add_step(gh.action("actions/checkout@11d5960a326750d5838078e36cf38b85af677262"))
+job.add_step(gh.action("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"))
 ```
 
 Dynamic references are reported as unverifiable where recognized. Local actions, provider-managed Azure task versions and hosted runner labels are not treated as Git commit references. This is an offline advisory check, not a full shell or Groovy parser: external Dockerfiles, external scripts, CodeBuild project images, aliases, arbitrary command substitutions, package lockfiles and unknown command options are outside its coverage. Separate clone and checkout commands are not correlated. Registry packages and provider-managed tools have different integrity mechanisms and are not subject to Git SHA validation. Image output tags are not input dependencies.
@@ -137,7 +137,7 @@ workflow = github_actions.workflow(
 
 # Create job
 job = github_actions.job(runs_on="ubuntu-latest")
-job.add_step(github_actions.action("actions/checkout@11d5960a326750d5838078e36cf38b85af677262", name="Checkout"))
+job.add_step(github_actions.action("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", name="Checkout"))
 job.add_step(github_actions.run("echo 'Hello World!'", name="Say Hello"))
 
 # Add job to workflow

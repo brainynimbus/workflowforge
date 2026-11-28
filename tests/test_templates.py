@@ -26,7 +26,7 @@ def test_python_ci_template():
             step
             for step in steps
             if step.get("uses")
-            == "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+            == "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"
         ),
         None,
     )
@@ -59,7 +59,7 @@ def test_node_ci_template():
             step
             for step in steps
             if step.get("uses")
-            == "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"
+            == "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1"
         ),
         None,
     )
