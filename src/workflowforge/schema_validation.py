@@ -4,8 +4,7 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
-# GitHub Actions allows a long tail of events and fields. The goal here is to
-# cover the most common ones while keeping the validator lightweight.
+# Keep validation lightweight by covering common GitHub Actions fields.
 GITHUB_ACTIONS_SCHEMA = {
     "required_fields": ["name", "on", "jobs"],
     "valid_triggers": [
@@ -169,12 +168,12 @@ def validate_workflow_yaml(yaml_content: str) -> list[str]:
     """Complete workflow validation."""
     errors = []
 
-    # First validate YAML syntax
+    # Validate YAML syntax first.
     yaml_errors = validate_yaml_syntax(yaml_content)
     if yaml_errors:
         return yaml_errors
 
-    # Parse and validate structure
+    # Validate the parsed structure.
     try:
         yaml = YAML(typ="safe")
         workflow_dict = yaml.load(yaml_content)

@@ -396,6 +396,46 @@ MIT License - see [LICENSE](LICENSE) for details.
 - [YAML schema reference](https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema)
 - [Customize Python pipelines](https://learn.microsoft.com/en-us/azure/devops/pipelines/ecosystems/customize-python)
 
+## Logging
+
+WorkflowForge uses Python's standard logging library for operational messages.
+By default, INFO, WARNING, ERROR and CRITICAL messages are emitted to stderr
+using the library's own logger. DEBUG is disabled unless explicitly enabled.
+The root logger is not modified and messages are not propagated to it by
+default, avoiding duplicate output.
+
+```text
+[INFO] WorkflowForge: Workflow diagram saved: ci.png
+[WARNING] WorkflowForge: Checkov not found; skipping scan.
+```
+
+Applications can change the library's log level:
+
+```python
+import logging
+
+logging.getLogger("workflowforge").setLevel(logging.DEBUG)
+```
+
+To route WorkflowForge messages through the application's root logging
+configuration instead, replace the default handler and enable propagation:
+
+```python
+import logging
+import workflowforge
+
+logger = logging.getLogger("workflowforge")
+logger.handlers.clear()
+logger.setLevel(logging.NOTSET)
+logger.propagate = True
+logging.basicConfig(level=logging.INFO)
+```
+
+Existing handlers configured for the WorkflowForge logger before importing the
+package are preserved. Diagram creation is logged at INFO and skipped or
+unsuccessful optional scans at WARNING. Library diagnostics are not written
+directly to stdout.
+
 ## Python support policy
 
 WorkflowForge officially supports the three most recent stable Python minor releases (N-2). The current supported versions are Python 3.13, 3.14, and 3.15. When a new stable minor release becomes available, the oldest supported minor version is retired in a subsequent WorkflowForge release. Pre-release Python versions are outside official support.

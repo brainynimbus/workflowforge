@@ -1,13 +1,22 @@
 """Clase principal para definir workflows de GitHub Actions."""
 
+from io import StringIO
+import logging
+import os
+from pathlib import Path
+import shutil
 from typing import Any
 
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
+from .documentation import generate_workflow_readme
 from .job import Job
 from .pinning import check_github_actions
 from .triggers import Trigger
+from .visualization import visualizer
+
+logger = logging.getLogger(__name__)
 
 
 class Workflow(BaseModel):
@@ -71,8 +80,6 @@ class Workflow(BaseModel):
         yaml.width = 120
         yaml.preserve_quotes = True
 
-        from io import StringIO
-
         stream = StringIO()
         yaml.dump(workflow_dict, stream)
         yaml_content = stream.getvalue()
@@ -81,7 +88,6 @@ class Workflow(BaseModel):
 
     def generate_readme(self) -> str:
         """Generate deterministic README documentation."""
-        from .documentation import generate_workflow_readme
 
         return generate_workflow_readme(self.to_yaml(), "github")
 
@@ -94,7 +100,6 @@ class Workflow(BaseModel):
         Returns:
             Path to generated diagram file
         """
-        from .visualization import visualizer
 
         viz = visualizer(output_format=output_format)
         return viz.generate_github_diagram(self)
@@ -123,10 +128,6 @@ class Workflow(BaseModel):
             f.write(content)
 
         if generate_readme:
-            from pathlib import Path
-
-            from .documentation import generate_workflow_readme
-
             path = Path(filepath)
             readme_path = path.with_name(f"{path.stem}_README.md")
             readme_path.write_text(
@@ -135,31 +136,30 @@ class Workflow(BaseModel):
 
         if generate_diagram:
             diagram_path = self.generate_diagram()
-            print(f"📊 Workflow diagram saved: {diagram_path}")
+            logger.info("Workflow diagram saved: %s", diagram_path)
 
         if scan_with_checkov:
-            # Optional security scan of generated GitHub Actions workflow using Checkov
+            # Optionally scan the generated workflow with Checkov.
             try:
-                import os
-                import shutil
                 import subprocess  # nosec B404
-                from pathlib import Path
 
                 checkov_path = shutil.which("checkov")
                 if checkov_path is None:
-                    print("⚠️ Checkov not found; skipping scan.")
+                    logger.warning("Checkov not found; skipping scan.")
                     return
 
                 target = Path(filepath).resolve()
                 cwd = Path(os.getcwd()).resolve()
-                # Basic path safety: only scan files within the current workspace
+                # Restrict scanning to files inside the workspace.
                 try:
                     target.relative_to(cwd)
                 except ValueError:
-                    print("⚠️ Skipping Checkov: target path is outside workspace.")
+                    logger.warning(
+                        "Skipping Checkov: target path is outside workspace."
+                    )
                     return
                 if not target.is_file():
-                    print("⚠️ Skipping Checkov: target file does not exist.")
+                    logger.warning("Skipping Checkov: target file does not exist.")
                     return
 
                 cmd = [
@@ -171,19 +171,19 @@ class Workflow(BaseModel):
                 ]
                 subprocess.run(cmd, check=False)  # nosec B603
             except Exception:
-                # Soft-fail: scanning is optional
-                print("⚠️ Checkov scan encountered an error; continuing.")
+                # Keep optional scan failures non-blocking.
+                logger.warning("Checkov scan encountered an error; continuing.")
 
     def _serialize_triggers(self) -> str | list[str] | dict[str, Any]:
         """Serialize triggers for YAML output."""
         if isinstance(self.on, list):
-            # Combinar múltiples triggers en un solo diccionario
+            # Merge multiple triggers into one mapping.
             result: dict[str, Any] = {}
             for trigger in self.on:
                 if hasattr(trigger, "to_dict"):
                     trigger_dict = trigger.to_dict()
                     if isinstance(trigger_dict, dict):
-                        # Merge each trigger's dictionary
+                        # Merge each trigger's dictionary.
                         for key, value in trigger_dict.items():
                             if value is None or (isinstance(value, dict) and not value):
                                 result[key] = None
