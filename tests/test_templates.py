@@ -21,10 +21,15 @@ def test_python_ci_template():
     # Ensure matrix variable name matches the matrix key (python_version)
     steps = parsed["jobs"]["test"]["steps"]
     setup_step = next(
-        (step for step in steps if step.get("uses") == "actions/setup-python@v5"),
+        (
+            step
+            for step in steps
+            if step.get("uses")
+            == "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+        ),
         None,
     )
-    assert setup_step, "Missing actions/setup-python@v5 step"
+    assert setup_step, "Missing actions/setup-python step"
     assert setup_step["with"]["python-version"] == "${{ matrix.python_version }}"
 
 
@@ -49,10 +54,15 @@ def test_node_ci_template():
     # Ensure matrix variable name matches the matrix key (node_version)
     steps = parsed["jobs"]["test"]["steps"]
     setup_step = next(
-        (step for step in steps if step.get("uses") == "actions/setup-node@v4"),
+        (
+            step
+            for step in steps
+            if step.get("uses")
+            == "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"
+        ),
         None,
     )
-    assert setup_step, "Missing actions/setup-node@v4 step"
+    assert setup_step, "Missing actions/setup-node step"
     assert setup_step["with"]["node-version"] == "${{ matrix.node_version }}"
 
 

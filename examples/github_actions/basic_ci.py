@@ -14,7 +14,12 @@ def main():
 
     # Create job
     job = github_actions.job(runs_on="ubuntu-latest")
-    job.add_step(github_actions.action("actions/checkout@v4", name="Checkout code"))
+    job.add_step(
+        github_actions.action(
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            name="Checkout code",
+        )
+    )
     job.add_step(
         github_actions.run("echo 'Hello from WorkflowForge!'", name="Say hello")
     )

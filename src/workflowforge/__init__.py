@@ -10,6 +10,7 @@ from . import azure_devops as azure_devops
 from . import codebuild as aws_codebuild
 from . import github_actions_module as github_actions
 from . import jenkins as jenkins_platform
+from .pinning import PinningWarning
 
 __version__ = "1.1.3"
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "jenkins_platform",
     "aws_codebuild",
     "azure_devops",
+    "PinningWarning",
 ]
