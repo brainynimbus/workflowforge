@@ -5,21 +5,7 @@ All notable changes to WorkflowForge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-
-- Non-blocking pinning warnings for remote GitHub Actions references, Docker images, Git-backed Jenkins libraries and checkouts, and supported literal container and Git dependency commands.
-- Persistent pinning warning comments in generated YAML and Jenkinsfiles without changing pipeline values.
-
-### Changed
-
-- Built-in GitHub Actions templates use verified full commit SHAs.
-- README generation is deterministic and requires no external service.
-
-### Removed
-
-- AI documentation integration, client module, and the `use_ai` and `ai_model` arguments. Call `generate_readme()` or `save(..., generate_readme=True)` instead.
+<!-- version list -->
 
 ## [1.1.3] - 2025-09-28
 
