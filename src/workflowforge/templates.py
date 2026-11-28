@@ -10,7 +10,7 @@ from .workflow import Workflow
 
 def python_ci_template(
     name: str = "Python CI",
-    python_versions: list[str] = ["3.11", "3.12", "3.13"],
+    python_versions: list[str] = ["3.13", "3.14", "3.15"],
     branches: list[str] = ["main"],
 ) -> Workflow:
     """Template for Python CI workflow."""

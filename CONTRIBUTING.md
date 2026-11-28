@@ -19,7 +19,7 @@ Participation in this project is governed by the [Code of Conduct](CODE_OF_CONDU
 ## Getting Started
 
 - Fork the repository and clone your fork.
-- Create and activate a Python 3.11+ virtual environment:
+- Create and activate a Python 3.13+ virtual environment:
     ```bash
     python3 -m venv .venv
     source .venv/bin/activate

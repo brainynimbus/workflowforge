@@ -37,24 +37,6 @@ jobs:
       PIP_CACHE_DIR: $(Pipeline.Workspace)/.pip
     strategy:
       matrix:
-        Py311_ubuntulatest:
-          python.version: '3.11'
-          vmImage: ubuntu-latest
-        Py311_windowslatest:
-          python.version: '3.11'
-          vmImage: windows-latest
-        Py311_macOSlatest:
-          python.version: '3.11'
-          vmImage: macOS-latest
-        Py312_ubuntulatest:
-          python.version: '3.12'
-          vmImage: ubuntu-latest
-        Py312_windowslatest:
-          python.version: '3.12'
-          vmImage: windows-latest
-        Py312_macOSlatest:
-          python.version: '3.12'
-          vmImage: macOS-latest
         Py313_ubuntulatest:
           python.version: '3.13'
           vmImage: ubuntu-latest
@@ -63,4 +45,22 @@ jobs:
           vmImage: windows-latest
         Py313_macOSlatest:
           python.version: '3.13'
+          vmImage: macOS-latest
+        Py314_ubuntulatest:
+          python.version: '3.14'
+          vmImage: ubuntu-latest
+        Py314_windowslatest:
+          python.version: '3.14'
+          vmImage: windows-latest
+        Py314_macOSlatest:
+          python.version: '3.14'
+          vmImage: macOS-latest
+        Py315_ubuntulatest:
+          python.version: '3.15'
+          vmImage: ubuntu-latest
+        Py315_windowslatest:
+          python.version: '3.15'
+          vmImage: windows-latest
+        Py315_macOSlatest:
+          python.version: '3.15'
           vmImage: macOS-latest

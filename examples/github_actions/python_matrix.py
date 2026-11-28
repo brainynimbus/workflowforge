@@ -21,7 +21,7 @@ def main():
         runs_on="ubuntu-latest",
         strategy=github_actions.strategy(
             matrix=github_actions.matrix(
-                python_version=["3.11", "3.12", "3.13"],
+                python_version=["3.13", "3.14", "3.15"],
                 os=["ubuntu-latest", "windows-latest"],
             )
         ),
