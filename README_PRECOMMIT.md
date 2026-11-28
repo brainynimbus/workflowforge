@@ -6,6 +6,8 @@ Pre-commit hooks automatically run checks before each commit to ensure code qual
 
 ## Installation
 
+Install Node.js 22 or newer with npm before enabling hooks. The Markdown hook automatically provisions dependencies using the committed lockfile and disables npm lifecycle scripts.
+
 ```bash
 # Install dependencies
 pip install -e .[dev]

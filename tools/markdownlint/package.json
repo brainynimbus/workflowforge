@@ -1,0 +1,13 @@
+{
+  "name": "workflowforge-markdownlint",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "markdownlint-cli": "0.50.1"
+  },
+  "overrides": {
+    "katex": "0.19.1"
+  }
+}

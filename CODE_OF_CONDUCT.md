@@ -34,7 +34,7 @@ This Code of Conduct applies within all project spaces, and also applies when an
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behaviour may be reported to the project team at **conduct@brainynimbus.io**. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behaviour may be reported to the project team at **<conduct@brainynimbus.io>**. All complaints will be reviewed and investigated promptly and fairly.
 
 The project team is obligated to respect the privacy and security of the reporter of any incident.
 

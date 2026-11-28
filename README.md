@@ -208,7 +208,7 @@ Or generate a Python matrix CI with caching across Ubuntu/Windows/macOS:
 from workflowforge import azure_devops as ado
 
 pipeline = ado.python_ci_template_azure(
-    python_versions=["3.11", "3.12", "3.13"],
+    python_versions=["3.13", "3.14", "3.15"],
     os_list=["ubuntu-latest", "windows-latest", "macOS-latest"],
     use_cache=True,
 )
@@ -293,7 +293,7 @@ job = gh.job(
     runs_on="ubuntu-latest",
     strategy=gh.strategy(
         matrix=gh.matrix(
-            python_version=["3.11", "3.12", "3.13"],
+            python_version=["3.13", "3.14", "3.15"],
             os=["ubuntu-latest", "windows-latest"]
         )
     )
@@ -421,6 +421,23 @@ MIT License - see [LICENSE](LICENSE) for details.
 - [YAML schema reference](https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema)
 - [Customize Python pipelines](https://learn.microsoft.com/en-us/azure/devops/pipelines/ecosystems/customize-python)
 
+## Python support policy
+
+WorkflowForge officially supports the three most recent stable Python minor releases (N-2). The current supported versions are Python 3.13, 3.14, and 3.15. When a new stable minor release becomes available, the oldest supported minor version is retired in a subsequent WorkflowForge release. Pre-release Python versions are outside official support.
+
+### Downstream CI migration
+
+The default Python matrix in both CI templates now targets Python 3.13–3.15. This changes generated pipelines when callers omit `python_versions`. WorkflowForge's installation requirement is independent of the Python versions that downstream projects test. To retain existing coverage, explicitly pass your project's supported versions, for example:
+
+```python
+from workflowforge.templates import python_ci_template
+from workflowforge.azure_devops import python_ci_template_azure
+
+versions = ["3.11", "3.12", "3.13"]
+python_ci_template(python_versions=versions)
+python_ci_template_azure(python_versions=versions)
+```
+
 [license-badge]: https://img.shields.io/badge/License-MIT-yellow.svg
 [license-url]: https://opensource.org/licenses/MIT
 [maintained-badge]: https://img.shields.io/badge/maintained%20by-Brainy%20Nimbus-8A2BE2?style=flat
@@ -431,7 +448,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 [precommit-url]: https://results.pre-commit.ci/latest/github/brainynimbus/workflowforge/main
 [pypi-badge]: https://badge.fury.io/py/workflowforge.svg
 [pypi-url]: https://badge.fury.io/py/workflowforge
-[python-versions-badge]: https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue
+[python-versions-badge]: https://img.shields.io/badge/python-3.13%20%7C%203.14%20%7C%203.15-blue
 [python-versions-url]: https://www.python.org/
 [ruff-badge]: https://img.shields.io/badge/linting-ruff-46A3FF?logo=ruff&logoColor=white
 [ruff-url]: https://github.com/astral-sh/ruff

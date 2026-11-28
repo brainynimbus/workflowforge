@@ -200,3 +200,6 @@ create_*pipeline*.py
 *workflow*.png
 *pipeline*.png
 *codebuild*.png
+
+# Locked development-only Node tooling
+node_modules/

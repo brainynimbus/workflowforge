@@ -27,8 +27,8 @@ class ADOTaskStep(ADOStep):
     Example:
     - task: UsePythonVersion@0
       inputs:
-        versionSpec: '3.11'
-      displayName: Use Python 3.11
+        versionSpec: '3.13'
+      displayName: Use Python 3.13
     """
 
     task: str = Field(..., description="Task spec, e.g., UsePythonVersion@0")
@@ -235,12 +235,16 @@ def python_ci_template_azure(
 ) -> ADOPipeline:
     """Create a Python CI matrix pipeline for Azure Pipelines.
 
+    Defaults follow WorkflowForge's N-2 policy. Pass python_versions explicitly
+    to preserve downstream interpreter coverage, including older versions
+    supported by the CI runner.
+
     - Uses UsePythonVersion@0 for each matrix entry
     - Installs dev dependencies and runs lint/type/tests similar to GitHub Actions
     """
 
     if python_versions is None:
-        python_versions = ["3.11", "3.12", "3.13"]
+        python_versions = ["3.13", "3.14", "3.15"]
     if branches is None:
         branches = ["main"]
     if os_list is None:

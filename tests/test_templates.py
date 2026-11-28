@@ -54,3 +54,21 @@ def test_node_ci_template():
     )
     assert setup_step, "Missing actions/setup-node@v4 step"
     assert setup_step["with"]["node-version"] == "${{ matrix.node_version }}"
+
+
+def test_python_template_matrix_policy():
+    """Default coverage follows N-2; downstream overrides remain independent."""
+    from workflowforge.azure_devops import python_ci_template_azure
+
+    for versions in (None, ["3.11", "3.12", "3.13"]):
+        expected = ["3.13", "3.14", "3.15"] if versions is None else versions
+        kwargs = {} if versions is None else {"python_versions": versions}
+        gh = yaml.safe_load(python_ci_template(**kwargs).to_yaml())
+        assert gh["jobs"]["test"]["strategy"]["matrix"]["python_version"] == expected
+        ado = yaml.safe_load(
+            python_ci_template_azure(os_list=["ubuntu-latest"], **kwargs).to_yaml()
+        )
+        assert [
+            item["python.version"]
+            for item in ado["jobs"][0]["strategy"]["matrix"].values()
+        ] == expected
