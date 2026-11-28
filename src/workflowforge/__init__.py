@@ -7,7 +7,6 @@ and AWS CodeBuild BuildSpecs programmatically with type validation and autocompl
 
 import logging
 
-# Platform-specific modules
 from . import azure_devops as azure_devops
 from . import codebuild as aws_codebuild
 from . import github_actions_module as github_actions

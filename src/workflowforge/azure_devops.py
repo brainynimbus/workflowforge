@@ -6,7 +6,11 @@ Python CI matrices and common steps.
 
 from __future__ import annotations
 
+from io import StringIO
 import logging
+import os
+from pathlib import Path
+import shutil
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -14,10 +18,10 @@ from ruamel.yaml import YAML
 
 from .pinning import check_azure_devops
 
-# ------------------------- Steps -------------------------
-
-
 logger = logging.getLogger(__name__)
+
+
+# Steps
 
 
 class ADOStep(BaseModel):
@@ -77,7 +81,7 @@ def script(cmd: str, name: str | None = None) -> ADOScriptStep:
     return ADOScriptStep(script=cmd, displayName=name)
 
 
-# ------------------------- Job & Strategy -------------------------
+# Jobs and strategies
 
 
 class ADOStrategy(BaseModel):
@@ -134,7 +138,7 @@ def job(
     return ADOJob(name=name, vm_image=vm_image, strategy=strategy, variables=variables)
 
 
-# ------------------------- Pipeline -------------------------
+# Pipeline
 
 
 class ADOPipeline(BaseModel):
@@ -176,8 +180,6 @@ class ADOPipeline(BaseModel):
         yaml.width = 120
         yaml.preserve_quotes = True
 
-        from io import StringIO
-
         stream = StringIO()
         yaml.dump(data, stream)
         content = stream.getvalue()
@@ -192,10 +194,7 @@ class ADOPipeline(BaseModel):
             f.write(self.to_yaml())
         if scan_with_checkov:
             try:
-                import os
-                import shutil
                 import subprocess  # nosec B404
-                from pathlib import Path
 
                 checkov_path = shutil.which("checkov")
                 if checkov_path is None:
@@ -234,7 +233,7 @@ def pipeline(
     return ADOPipeline(name=name, trigger=trigger, pr=pr, variables=variables)
 
 
-# ------------------------- Templates -------------------------
+# Templates
 
 
 def python_ci_template_azure(
@@ -260,7 +259,7 @@ def python_ci_template_azure(
     if os_list is None:
         os_list = ["ubuntu-latest", "windows-latest", "macOS-latest"]
 
-    # Build matrix mapping: combine python + OS
+    # Combine Python versions and operating systems.
     matrix_map: dict[str, dict[str, str]] = {}
     for v in python_versions:
         for os_name in os_list:
@@ -310,7 +309,7 @@ def python_ci_template_azure(
     return pl
 
 
-# Public aliases to match library style
+# Public aliases
 azure_pipeline = pipeline
 
 

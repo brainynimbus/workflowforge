@@ -1,11 +1,14 @@
 """Jenkins pipeline generation for WorkflowForge."""
 
 import logging
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
+from .documentation import generate_workflow_readme
 from .pinning import check_jenkins
+from .visualization import visualizer
 
 logger = logging.getLogger(__name__)
 
@@ -248,7 +251,6 @@ class JenkinsPipeline(BaseModel):
 
     def generate_readme(self) -> str:
         """Generate deterministic README documentation."""
-        from .documentation import generate_workflow_readme
 
         return generate_workflow_readme(self.to_jenkinsfile(), "jenkins")
 
@@ -261,7 +263,6 @@ class JenkinsPipeline(BaseModel):
         Returns:
             Path to generated diagram file
         """
-        from .visualization import visualizer
 
         viz = visualizer(output_format=output_format)
         return viz.generate_jenkins_diagram(self)
@@ -285,10 +286,6 @@ class JenkinsPipeline(BaseModel):
             f.write(content)
 
         if generate_readme:
-            from pathlib import Path
-
-            from .documentation import generate_workflow_readme
-
             path = Path(filepath)
             readme_path = path.with_name(f"{path.stem}_README.md")
             readme_path.write_text(

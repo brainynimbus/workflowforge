@@ -1,12 +1,16 @@
 """AWS CodeBuild BuildSpec generation for WorkflowForge."""
 
+from io import StringIO
 import logging
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
+from .documentation import generate_workflow_readme
 from .pinning import check_codebuild
+from .visualization import visualizer
 
 logger = logging.getLogger(__name__)
 
@@ -262,8 +266,6 @@ class BuildSpec(BaseModel):
         yaml.width = 120
         yaml.preserve_quotes = True
 
-        from io import StringIO
-
         stream = StringIO()
         yaml.dump(data, stream)
         yaml_content = stream.getvalue()
@@ -272,7 +274,6 @@ class BuildSpec(BaseModel):
 
     def generate_readme(self) -> str:
         """Generate deterministic README documentation."""
-        from .documentation import generate_workflow_readme
 
         return generate_workflow_readme(self.to_yaml(), "codebuild")
 
@@ -285,7 +286,6 @@ class BuildSpec(BaseModel):
         Returns:
             Path to generated diagram file
         """
-        from .visualization import visualizer
 
         viz = visualizer(output_format=output_format)
         return viz.generate_codebuild_diagram(self)
@@ -309,10 +309,6 @@ class BuildSpec(BaseModel):
             f.write(content)
 
         if generate_readme:
-            from pathlib import Path
-
-            from .documentation import generate_workflow_readme
-
             path = Path(filepath)
             readme_path = path.with_name(f"{path.stem}_README.md")
             readme_path.write_text(

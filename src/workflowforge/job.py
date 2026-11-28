@@ -81,20 +81,20 @@ class Job(BaseModel):
         """Serialize job to dictionary, converting steps correctly."""
         data = super().model_dump(**kwargs)
 
-        # Convertir steps usando su método to_dict()
+        # Serialize steps using to_dict().
         if "steps" in data and data["steps"]:
             data["steps"] = [step.to_dict() for step in self.steps]
 
-        # Convertir environment si es un objeto Environment
+        # Serialize environment objects.
         if "environment" in data and hasattr(data["environment"], "model_dump"):
             data["environment"] = data["environment"].model_dump()
 
-        # Convertir if_condition a if
+        # Map if_condition to the workflow key.
         if "if_condition" in data and data["if_condition"]:
             data["if"] = data["if_condition"]
             del data["if_condition"]
 
-        # Convertir runs_on a runs-on
+        # Map runs_on to the workflow key.
         if "runs_on" in data:
             data["runs-on"] = data["runs_on"]
             del data["runs_on"]

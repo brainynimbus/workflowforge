@@ -157,10 +157,10 @@ class PipelineVisualizer(BaseModel):
     def _render_diagram(self, dot_content: str, filename: str) -> str:
         """Render DOT content to image file."""
         try:
-            # Try using graphviz command
+            # Import lazily to preserve the DOT fallback.
             import subprocess  # nosec B404
 
-            # Create temp file for DOT content
+            # Write DOT content to a temporary file.
             with tempfile.NamedTemporaryFile(
                 mode="w", suffix=".dot", delete=False
             ) as f:
@@ -170,7 +170,7 @@ class PipelineVisualizer(BaseModel):
             # Output file
             output_file = f"{filename}.{self.output_format}"
 
-            # Render with graphviz
+            # Render with Graphviz.
             result = subprocess.run(  # nosec B603 B607
                 ["dot", f"-T{self.output_format}", dot_file, "-o", output_file],
                 capture_output=True,
@@ -183,14 +183,14 @@ class PipelineVisualizer(BaseModel):
             if result.returncode == 0:
                 return output_file
             else:
-                # Fallback: save DOT file
+                # Save DOT when rendering is unavailable.
                 fallback_file = f"{filename}.dot"
                 with open(fallback_file, "w") as f:
                     f.write(dot_content)
                 return fallback_file
 
         except (ImportError, FileNotFoundError):
-            # Fallback: save DOT file
+            # Save DOT when rendering is unavailable.
             fallback_file = f"{filename}.dot"
             with open(fallback_file, "w") as f:
                 f.write(dot_content)

@@ -5,12 +5,12 @@ import warnings
 import pytest
 import yaml
 
-from workflowforge import PinningWarning
 from workflowforge import aws_codebuild as cb
 from workflowforge import azure_devops as ado
 from workflowforge import github_actions as gh
 from workflowforge import jenkins_platform as jenkins
-from workflowforge.jenkins_plugins import docker_run
+from workflowforge import PinningWarning
+from workflowforge.jenkins_plugins import docker_run, git_checkout
 from workflowforge.pinning import check_action, check_image, check_shell_dependencies
 from workflowforge.templates import (
     docker_build_template,
@@ -195,8 +195,6 @@ def test_bundled_templates_are_pinned(factory):
 
 @pytest.mark.parametrize("revision", ["main", "v1.2.3", "abc123", "*/main"])
 def test_jenkins_git_checkout_and_library_warn(revision):
-    from workflowforge.jenkins_plugins import git_checkout
-
     pipeline = jenkins.pipeline()
     pipeline.add_library(f"shared@{revision}")
     pipeline.add_stage(
@@ -210,8 +208,6 @@ def test_jenkins_git_checkout_and_library_warn(revision):
 
 
 def test_jenkins_pinned_git_references():
-    from workflowforge.jenkins_plugins import git_checkout
-
     pipeline = jenkins.pipeline()
     pipeline.add_library(f"shared@{SHA}")
     pipeline.add_stage(

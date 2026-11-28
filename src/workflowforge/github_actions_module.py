@@ -5,20 +5,20 @@ Provides all GitHub Actions specific functionality in a single namespace.
 """
 
 from .job import Job
-from .secrets import GitHubContext, Secret, Variable, github_context, secret, variable
-from .step import ActionStep, RunStep, Step, action, run
-from .strategy import Matrix, Strategy, matrix, strategy
+from .secrets import github_context, GitHubContext, Secret, secret, Variable, variable
+from .step import action, ActionStep, run, RunStep, Step
+from .strategy import Matrix, matrix, Strategy, strategy
 from .triggers import (
-    PullRequestTrigger,
-    PushTrigger,
-    ReleaseTrigger,
-    ScheduleTrigger,
-    WorkflowDispatchTrigger,
     on_pull_request,
     on_push,
     on_release,
     on_schedule,
     on_workflow_dispatch,
+    PullRequestTrigger,
+    PushTrigger,
+    ReleaseTrigger,
+    ScheduleTrigger,
+    WorkflowDispatchTrigger,
 )
 from .workflow import Workflow
 

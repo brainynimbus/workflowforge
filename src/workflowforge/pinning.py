@@ -2,8 +2,8 @@
 
 import re
 import shlex
-import warnings
 from typing import Any
+import warnings
 
 _COMMIT_SHA = re.compile(r"[0-9a-fA-F]{40}")
 _IMAGE_DIGEST = re.compile(r"[^\s@$]+@sha256:[0-9a-fA-F]{64}")
@@ -116,8 +116,8 @@ def _check_git_command(tokens: list[str], location: str) -> None:
             check_git_revision(revision, location)
 
 
-# Parse only direct, recognizable Docker/Podman commands. Arbitrary shell
-# evaluation, command substitution, aliases and wrapper scripts are out of scope.
+# Parse direct Docker/Podman commands only; skip shell evaluation,
+# substitutions, aliases and wrapper scripts.
 _VALUE_FLAGS = {
     "-e",
     "-v",

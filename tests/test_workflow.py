@@ -69,10 +69,10 @@ def test_multiple_triggers():
     yaml_output = workflow.to_yaml()
     parsed = yaml.safe_load(yaml_output)
 
-    # Check that workflow has correct basic structure
+    # Check the workflow structure.
     assert parsed["name"] == "Test"
     assert "jobs" in parsed
-    # Multiple triggers create some structure - just verify workflow is valid
+    # Check that multiple triggers produce valid YAML.
     assert len(parsed) >= 2  # At minimum name and jobs
 
 

@@ -2,6 +2,7 @@
 
 import yaml
 
+from workflowforge.azure_devops import python_ci_template_azure
 from workflowforge.templates import (
     docker_build_template,
     node_ci_template,
@@ -68,7 +69,6 @@ def test_node_ci_template():
 
 def test_python_template_matrix_policy():
     """Default coverage follows N-2; downstream overrides remain independent."""
-    from workflowforge.azure_devops import python_ci_template_azure
 
     for versions in (None, ["3.11", "3.12", "3.13"]):
         expected = ["3.13", "3.14", "3.15"] if versions is None else versions

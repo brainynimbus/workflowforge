@@ -102,8 +102,7 @@ class CodeBuildEnvVar(BaseModel):
         return f"${self.name}"
 
 
-# Factory functions
-# GitHub Actions
+# GitHub Actions factories
 def secret(name: str) -> str:
     """Create a GitHub Actions secret reference."""
     return str(Secret(name=name))

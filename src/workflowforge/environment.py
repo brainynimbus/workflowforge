@@ -19,7 +19,7 @@ class Environment(BaseModel):
         return result
 
 
-# Factory function para crear entornos fácilmente
+# Environment factory
 def environment(name: str, url: str | None = None) -> Environment:
     """Crea un Environment de manera conveniente."""
     return Environment(name=name, url=url)
