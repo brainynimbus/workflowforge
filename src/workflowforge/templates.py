@@ -1,5 +1,6 @@
 """Predefined templates for common workflows."""
 
+from .environment import environment
 from .job import Job
 from .secrets import secret
 from .step import action, run
@@ -195,7 +196,6 @@ def release_template(
     )
 
     # Publish job
-    from .environment import environment
 
     publish_job = Job(
         runs_on="ubuntu-latest",

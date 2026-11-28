@@ -1,12 +1,12 @@
 """Offline, advisory checks for immutable pipeline dependency references."""
 
-import re
-import shlex
-import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+import re
+import shlex
 from typing import Any
+import warnings
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
@@ -154,8 +154,8 @@ def _check_git_command(tokens: list[str], location: str) -> None:
             check_git_revision(revision, location)
 
 
-# Parse only direct, recognizable Docker/Podman commands. Arbitrary shell
-# evaluation, command substitution, aliases and wrapper scripts are out of scope.
+# Parse direct Docker/Podman commands only; skip shell evaluation,
+# substitutions, aliases and wrapper scripts.
 _VALUE_FLAGS = {
     "-e",
     "-v",
