@@ -2,7 +2,7 @@
 
 ## 📊 Project Status
 
-[![License: MIT][license-badge]][license-url]
+[![License: AGPL-3.0][license-badge]][license-url]
 [![PyPI version][pypi-badge]][pypi-url]
 [![Downloads][pepy-badge]][pepy-url]
 [![Test PyPI][testpypi-badge]][testpypi-url]
@@ -369,7 +369,7 @@ GitHub: [@brainynimbus](https://github.com/brainynimbus)
 
 ## 📄 License
 
-MIT License - see [LICENSE](LICENSE) for details.
+WorkflowForge is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See [LICENSE](LICENSE) and [NOTICE](NOTICE) for details. Previously released versions retain their original license.
 
 ## 🔗 Links
 
@@ -453,8 +453,8 @@ python_ci_template(python_versions=versions)
 python_ci_template_azure(python_versions=versions)
 ```
 
-[license-badge]: https://img.shields.io/badge/License-MIT-yellow.svg
-[license-url]: https://opensource.org/licenses/MIT
+[license-badge]: https://img.shields.io/badge/License-AGPL--3.0-blue.svg
+[license-url]: https://www.gnu.org/licenses/agpl-3.0.html
 [maintained-badge]: https://img.shields.io/badge/maintained%20by-Brainy%20Nimbus-8A2BE2?style=flat
 [maintained-url]: https://brainynimbus.io/
 [pepy-badge]: https://static.pepy.tech/badge/workflowforge
