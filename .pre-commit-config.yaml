@@ -43,7 +43,8 @@ repos:
         entry: python3 tools/markdownlint/run.py
         language: system
         types: [markdown]
-        args: ["--fix", "--disable", "MD013", "MD024", "--"]
+        require_serial: true
+        args: ["--fix", "--config", ".markdownlint.json", "--"]
 
   # Conventional commits validation
   - repo: https://github.com/compilerla/conventional-pre-commit

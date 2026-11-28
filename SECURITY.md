@@ -14,7 +14,7 @@ We release security fixes for the latest minor release of WorkflowForge. Patch u
 
 We take security reports seriously. If you discover a vulnerability or suspect a security issue:
 
-1. Email **security@brainynimbus.io** with the subject line `WorkflowForge Security Report`.
+1. Email **<security@brainynimbus.io>** with the subject line `WorkflowForge Security Report`.
 1. Provide a concise description, reproduction steps, and any potential impact.
 1. Encrypt sensitive details with our PGP key if possible. The key fingerprint and download link are available on <https://brainynimbus.io/security>.
 

@@ -148,7 +148,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- Top-level backwards compatibility imports from __init__.py
+- Top-level backwards compatibility imports from `__init__.py`
 - Spanish language docstrings and comments
 - PyYAML dependency in favor of ruamel.yaml
 - npm-groovy-lint from pre-commit (simplified validation)

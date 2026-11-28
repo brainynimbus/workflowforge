@@ -1,7 +1,7 @@
 """Provision locked Markdown tooling and run the local pre-commit hook."""
 
 import shutil
-import subprocess
+import subprocess  # nosec B404 - fixed executables, no shell
 import sys
 from pathlib import Path
 
@@ -13,7 +13,7 @@ def main() -> int:
     if not npm or not node:
         print("Markdown linting requires Node.js 22+ and npm.", file=sys.stderr)
         return 1
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 - fixed npm arguments
         [
             npm,
             "ci",
@@ -28,7 +28,7 @@ def main() -> int:
     )
     if result.returncode:
         return result.returncode
-    return subprocess.run(
+    return subprocess.run(  # nosec B603 - fixed CLI, filenames after --
         [
             node,
             str(directory / "node_modules/markdownlint-cli/markdownlint.js"),
