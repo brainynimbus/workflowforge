@@ -28,9 +28,6 @@ dependencies = [
     "ruamel.yaml>=0.18.0",
     "pydantic>=2.14.4",
     "typing-extensions>=4.0.0",
-    "requests>=2.33.0",
-    "urllib3>=2.8.0",
-    "idna>=3.15",
 ]
 
 [project.optional-dependencies]
@@ -50,7 +47,9 @@ dev = [
     "twine",
     "setuptools>=84.2.1",
     "wheel>=0.48.0",
-    "types-requests",
+    "requests>=2.33.0",
+    "urllib3>=2.8.0",
+    "idna>=3.15",
     "setuptools-scm>=10.3.4",
 ]
 
@@ -78,10 +77,6 @@ strict = true
 warn_return_any = true
 warn_unused_configs = true
 show_error_codes = true
-
-[[tool.mypy.overrides]]
-module = "requests"
-ignore_missing_imports = true
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

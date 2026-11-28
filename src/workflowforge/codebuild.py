@@ -6,6 +6,8 @@ from typing import Any
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
+from .pinning import check_codebuild
+
 logger = logging.getLogger(__name__)
 
 
@@ -252,6 +254,8 @@ class BuildSpec(BaseModel):
         if self.reports:
             data["reports"] = self.reports
 
+        check_codebuild(data)
+
         yaml = YAML()
         yaml.default_flow_style = False
         yaml.indent(mapping=2, sequence=4, offset=2)
@@ -266,19 +270,11 @@ class BuildSpec(BaseModel):
 
         return f"# Do not modify - Generated with WorkflowForge\n{yaml_content}"
 
-    def generate_readme(self, use_ai: bool = True, ai_model: str = "llama3.2") -> str:
-        """Generate README documentation for this BuildSpec.
+    def generate_readme(self) -> str:
+        """Generate deterministic README documentation."""
+        from .documentation import generate_workflow_readme
 
-        Args:
-            use_ai: Whether to use AI generation (requires Ollama)
-            ai_model: AI model to use for generation
-
-        Returns:
-            Generated README content
-        """
-        from .ai_documentation import generate_workflow_readme
-
-        return generate_workflow_readme(self.to_yaml(), "codebuild", use_ai)
+        return generate_workflow_readme(self.to_yaml(), "codebuild")
 
     def generate_diagram(self, output_format: str = "png") -> str:
         """Generate visual diagram of this BuildSpec.
@@ -298,7 +294,6 @@ class BuildSpec(BaseModel):
         self,
         filepath: str = "buildspec.yml",
         generate_readme: bool = False,
-        use_ai: bool = True,
         generate_diagram: bool = True,
     ) -> None:
         """Save BuildSpec to file.
@@ -307,18 +302,22 @@ class BuildSpec(BaseModel):
             filepath: Path to save the buildspec YAML (default: buildspec.yml)
                      Can be customized (e.g., buildspec_debug.yml, config/buildspec.yml)
             generate_readme: Whether to also generate a README file
-            use_ai: Whether to use AI for README generation
             generate_diagram: Whether to generate visual diagram
         """
+        content = self.to_yaml()
         with open(filepath, "w", encoding="utf-8") as f:
-            f.write(self.to_yaml())
+            f.write(content)
 
         if generate_readme:
-            readme_path = filepath.replace(".yml", "_README.md").replace(
-                ".yaml", "_README.md"
+            from pathlib import Path
+
+            from .documentation import generate_workflow_readme
+
+            path = Path(filepath)
+            readme_path = path.with_name(f"{path.stem}_README.md")
+            readme_path.write_text(
+                generate_workflow_readme(content, "codebuild"), encoding="utf-8"
             )
-            with open(readme_path, "w", encoding="utf-8") as f:
-                f.write(self.generate_readme(use_ai=use_ai))
 
         if generate_diagram:
             diagram_path = self.generate_diagram()

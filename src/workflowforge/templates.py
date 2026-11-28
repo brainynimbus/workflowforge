@@ -29,10 +29,15 @@ def python_ci_template(
         strategy=strategy(matrix=matrix(python_version=python_versions)),
     )
 
-    test_job.add_step(action("actions/checkout@v4", name="Checkout code"))
     test_job.add_step(
         action(
-            "actions/setup-python@v5",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            name="Checkout code",
+        )
+    )
+    test_job.add_step(
+        action(
+            "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
             name="Set up Python ${{ matrix.python_version }}",
             with_={"python-version": "${{ matrix.python_version }}"},
         )
@@ -53,13 +58,21 @@ def docker_build_template(
     workflow = Workflow(name=name, on=[on_push(), on_pull_request()])
 
     build_job = Job(runs_on="ubuntu-latest")
-    build_job.add_step(action("actions/checkout@v4", name="Checkout code"))
     build_job.add_step(
-        action("docker/setup-buildx-action@v3", name="Set up Docker Buildx")
+        action(
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            name="Checkout code",
+        )
     )
     build_job.add_step(
         action(
-            "docker/login-action@v3",
+            "docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
+            name="Set up Docker Buildx",
+        )
+    )
+    build_job.add_step(
+        action(
+            "docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9",
             name="Login to Docker Hub",
             with_={
                 "username": "${{ secrets.DOCKER_USERNAME }}",
@@ -69,7 +82,7 @@ def docker_build_template(
     )
     build_job.add_step(
         action(
-            "docker/build-push-action@v5",
+            "docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25",
             name="Build and push",
             with_={
                 "context": ".",
@@ -97,10 +110,15 @@ def node_ci_template(
         strategy=strategy(matrix=matrix(node_version=node_versions)),
     )
 
-    test_job.add_step(action("actions/checkout@v4", name="Checkout code"))
     test_job.add_step(
         action(
-            "actions/setup-node@v4",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            name="Checkout code",
+        )
+    )
+    test_job.add_step(
+        action(
+            "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
             name="Setup Node.js ${{ matrix.node_version }}",
             with_={
                 "node-version": "${{ matrix.node_version }}",
@@ -133,8 +151,18 @@ def release_template(
     # Test job
     if test_command:
         test_job = Job(runs_on="ubuntu-latest")
-        test_job.add_step(action("actions/checkout@v4", name="Checkout code"))
-        test_job.add_step(action("actions/setup-python@v5", name="Setup Python"))
+        test_job.add_step(
+            action(
+                "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+                name="Checkout code",
+            )
+        )
+        test_job.add_step(
+            action(
+                "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+                name="Setup Python",
+            )
+        )
         test_job.add_step(run("pip install -e .[dev]", name="Install dependencies"))
         test_job.add_step(run(test_command, name="Run tests"))
         workflow.add_job("test", test_job)
@@ -144,13 +172,23 @@ def release_template(
     if test_command:
         build_job.set_needs("test")
 
-    build_job.add_step(action("actions/checkout@v4", name="Checkout code"))
-    build_job.add_step(action("actions/setup-python@v5", name="Setup Python"))
+    build_job.add_step(
+        action(
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            name="Checkout code",
+        )
+    )
+    build_job.add_step(
+        action(
+            "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+            name="Setup Python",
+        )
+    )
     build_job.add_step(run("pip install build", name="Install build tools"))
     build_job.add_step(run(build_command, name="Build package"))
     build_job.add_step(
         action(
-            "actions/upload-artifact@v4",
+            "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
             name="Upload artifacts",
             with_={"name": "dist", "path": "dist/"},
         )
@@ -168,13 +206,16 @@ def release_template(
 
     publish_job.add_step(
         action(
-            "actions/download-artifact@v4",
+            "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
             name="Download artifacts",
             with_={"name": "dist", "path": "dist/"},
         )
     )
     publish_job.add_step(
-        action("pypa/gh-action-pypi-publish@release/v1", name="Publish to PyPI")
+        action(
+            "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086",
+            name="Publish to PyPI",
+        )
     )
 
     workflow.add_job("build", build_job)

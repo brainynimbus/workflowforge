@@ -27,7 +27,8 @@ A robust and flexible library for creating GitHub Actions workflows, Azure DevOp
 - **Templates**: Pre-built workflows for common use cases
 - **Validation**: Schema validation and best practices checking
 - **Optional Security Scan**: On-demand Checkov scan for generated workflows (GitHub Actions and Azure)
-- **Optional AI Documentation**: AI-powered README generation with OllamaPipelines)
+- **Deterministic documentation**: Template-based README generation without external services
+- **Pinning warnings**: Advisory checks for immutable action and container image references
 
 ## 🚀 Installation
 
@@ -51,34 +52,42 @@ python examples/azure_devops/python_ci.py
 
 This will generate actual pipeline files and diagrams using the new import structure.
 
-## 🤖 AI Documentation (Optional)
+## Workflow documentation
 
-WorkflowForge can automatically generate comprehensive README documentation for your workflows using **Ollama** (free local AI):
-
-```bash
-# Install Ollama (one-time setup)
-curl -fsSL https://ollama.com/install.sh | sh
-ollama serve
-ollama pull llama3.2
-```
+Generate a deterministic README and optional diagram:
 
 ```python
-# Generate workflow with AI documentation and diagram
-workflow.save(".github/workflows/ci.yml", generate_readme=True, use_ai=True, generate_diagram=True)
-# Creates: ci.yml + ci_README.md + CI_Pipeline_workflow.png
-
-# Or generate README separately
-readme = workflow.generate_readme(use_ai=True, ai_model="llama3.2")
-print(readme)
+workflow.save("ci.yml", generate_readme=True, generate_diagram=True)
+readme = workflow.generate_readme()
 ```
 
-**Features:**
+README generation uses local templates without external services.
 
-- ✅ **Completely free** - no API keys or cloud services
-- ✅ **Works offline** - local AI processing
-- ✅ **Optional** - gracefully falls back to templates if Ollama not available
-- ✅ **Comprehensive** - explains purpose, triggers, jobs, secrets, setup instructions
-- ✅ **All platforms** - GitHub Actions, Azure DevOps, Jenkins, AWS CodeBuild
+## Immutable dependency pinning
+
+WorkflowForge emits a `PinningWarning` during pipeline serialization when it detects mutable GitHub Actions references or container images without a SHA-256 digest. Generation and saving continue normally; references are not rewritten or resolved over the network.
+
+- GitHub Actions: remote actions and reusable workflow references, Docker actions, job containers and services.
+- Jenkins: Docker agents, literal Docker Pipeline image calls, Git-backed shared libraries, and GitSCM checkout revisions.
+- GitHub Actions: explicit checkout revisions and external repositories without a commit pin. The triggering commit of the current repository is exempt.
+- All four providers: recognizable direct remote Git clone commands and explicit Git-backed package installation references.
+- GitHub Actions, Azure DevOps and CodeBuild: recognizable inline Docker/Podman pull, run and create commands. Simple Jenkins shell steps are also checked.
+
+For GitHub actions, use a complete 40-character commit SHA instead of a branch or version tag. For OCI images, use `repository@sha256:<64 hexadecimal characters>`; an image tag alone, including a fixed semantic version, is not immutable.
+
+```python
+from workflowforge import github_actions as gh
+
+job = gh.job(runs_on="ubuntu-latest")
+# Emits PinningWarning when the workflow is generated:
+job.add_step(gh.action("actions/checkout@v4"))
+# Verified immutable reference for the same action version:
+job.add_step(gh.action("actions/checkout@11d5960a326750d5838078e36cf38b85af677262"))
+```
+
+Dynamic references are reported as unverifiable where recognized. Local actions, provider-managed Azure task versions and hosted runner labels are not treated as Git commit references. This is an offline advisory check, not a full shell or Groovy parser: external Dockerfiles, external scripts, CodeBuild project images, aliases, arbitrary command substitutions, package lockfiles and unknown command options are outside its coverage. Separate clone and checkout commands are not correlated. Registry packages and provider-managed tools have different integrity mechanisms and are not subject to Git SHA validation. Image output tags are not input dependencies.
+
+Use standard Python warning filters with `workflowforge.PinningWarning` to manage warning visibility. WorkflowForge does not turn these warnings into errors; callers may opt into stricter behavior through Python's own warning settings.
 
 ## 📊 Pipeline Visualization (Automatic)
 
@@ -128,7 +137,7 @@ workflow = github_actions.workflow(
 
 # Create job
 job = github_actions.job(runs_on="ubuntu-latest")
-job.add_step(github_actions.action("actions/checkout@v4", name="Checkout"))
+job.add_step(github_actions.action("actions/checkout@11d5960a326750d5838078e36cf38b85af677262", name="Checkout"))
 job.add_step(github_actions.run("echo 'Hello World!'", name="Say Hello"))
 
 # Add job to workflow
@@ -184,7 +193,7 @@ artifacts_obj = aws_codebuild.artifacts(["target/*.jar"])
 spec.set_artifacts(artifacts_obj)
 
 # Generate buildspec.yml with AI documentation and diagram
-spec.save("buildspec.yml", generate_readme=True, use_ai=True, generate_diagram=True)
+spec.save("buildspec.yml", generate_readme=True, generate_diagram=True)
 # Creates: buildspec.yml + buildspec_README.md + codebuild_spec.png
 ```
 
@@ -225,38 +234,6 @@ pipeline.save("azure-pipelines.yml", scan_with_checkov=True)
 ```
 
 See also: `examples/azure_devops/python_ci_scan.py`.
-
-### AI Documentation Examples
-
-```python
-# GitHub Actions with AI README
-workflow = Workflow(name="CI Pipeline", on=on_push())
-job = Job(runs_on="ubuntu-latest")
-job.add_step(action("actions/checkout@v4"))
-workflow.add_job("test", job)
-
-# Save with AI documentation and diagram
-workflow.save("ci.yml", generate_readme=True, use_ai=True, generate_diagram=True)
-# Creates: ci.yml + ci_README.md + Test_Workflow.png
-
-# Jenkins with AI README and diagram
-pipeline = pipeline()
-stage_build = stage("Build")
-stage_build.add_step("mvn clean package")
-pipeline.add_stage(stage_build)
-
-# Save with AI documentation and diagram
-pipeline.save("Jenkinsfile", generate_readme=True, use_ai=True, generate_diagram=True)
-# Creates: Jenkinsfile + Jenkinsfile_README.md + jenkins_pipeline.png
-
-# Check AI availability
-from workflowforge import OllamaClient
-client = OllamaClient()
-if client.is_available():
-    print("AI documentation available!")
-else:
-    print("Using template documentation (Ollama not running)")
-```
 
 ## Modular Import Structure
 
@@ -360,12 +337,10 @@ workflow.add_job("deploy", deploy_job)
 - Hello world template
 - Optional Checkov scan: `pipeline.save(path, scan_with_checkov=True)`
 
-### AI Documentation
+### Workflow documentation
 
-- **Ollama Integration**: Local AI models (llama3.2, codellama, qwen2.5-coder)
-- **Automatic README**: Explains workflow purpose, triggers, jobs, setup
-- **Fallback Support**: Template-based documentation if AI unavailable
-- **All Platforms**: Works with GitHub Actions, Azure DevOps, Jenkins, CodeBuild
+- Template-generated README files for GitHub Actions, Jenkins and AWS CodeBuild.
+- Generate separately with `generate_readme()` or alongside a pipeline with `save(..., generate_readme=True)`.
 
 ### Pipeline Visualization
 

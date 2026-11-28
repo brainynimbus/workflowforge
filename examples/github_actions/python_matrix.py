@@ -28,10 +28,14 @@ def main():
     )
 
     # Add steps
-    job.add_step(github_actions.action("actions/checkout@v4"))
     job.add_step(
         github_actions.action(
-            "actions/setup-python@v5",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        )
+    )
+    job.add_step(
+        github_actions.action(
+            "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
             with_={"python-version": "${{ matrix.python_version }}"},
         )
     )
