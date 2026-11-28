@@ -24,6 +24,7 @@ Participation in this project is governed by the [Code of Conduct](CODE_OF_CONDU
     python3 -m venv .venv
     source .venv/bin/activate
     ```
+- Install Node.js 22 or newer with npm for Markdown linting. The hook installs the locked npm dependencies automatically.
 - Install development dependencies:
     ```bash
     pip install -e .[dev]

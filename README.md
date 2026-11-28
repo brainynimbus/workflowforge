@@ -445,3 +445,16 @@ WorkflowForge officially supports the three most recent stable Python minor rele
 [testpypi-url]: https://test.pypi.org/project/workflowforge/
 [tests-badge]: https://github.com/brainynimbus/workflowforge/workflows/Publish%20WorkflowForge%20to%20PyPI/badge.svg
 [tests-url]: https://github.com/brainynimbus/workflowforge/actions
+
+### Downstream CI migration
+
+The default Python matrix in both CI templates now targets Python 3.13–3.15. This changes generated pipelines when callers omit `python_versions`. WorkflowForge's installation requirement is independent of the Python versions that downstream projects test. To retain existing coverage, explicitly pass your project's supported versions, for example:
+
+```python
+from workflowforge.templates import python_ci_template
+from workflowforge.azure_devops import python_ci_template_azure
+
+versions = ["3.11", "3.12", "3.13"]
+python_ci_template(python_versions=versions)
+python_ci_template_azure(python_versions=versions)
+```

@@ -13,7 +13,12 @@ def python_ci_template(
     python_versions: list[str] = ["3.13", "3.14", "3.15"],
     branches: list[str] = ["main"],
 ) -> Workflow:
-    """Template for Python CI workflow."""
+    """Generate a Python CI workflow.
+
+    Defaults follow WorkflowForge's N-2 policy. Pass python_versions explicitly
+    to preserve a downstream project's own interpreter coverage, including older
+    versions supported by its CI runner.
+    """
     workflow = Workflow(
         name=name, on=[on_push(branches=branches), on_pull_request(branches=branches)]
     )

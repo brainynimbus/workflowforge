@@ -40,7 +40,7 @@ repos:
     hooks:
       - id: markdownlint-fix
         name: markdownlint (locked npm dependencies)
-        entry: node tools/markdownlint/node_modules/markdownlint-cli/markdownlint.js
+        entry: python3 tools/markdownlint/run.py
         language: system
         types: [markdown]
         args: ["--fix", "--disable", "MD013", "MD024", "--"]

@@ -235,6 +235,10 @@ def python_ci_template_azure(
 ) -> ADOPipeline:
     """Create a Python CI matrix pipeline for Azure Pipelines.
 
+    Defaults follow WorkflowForge's N-2 policy. Pass python_versions explicitly
+    to preserve downstream interpreter coverage, including older versions
+    supported by the CI runner.
+
     - Uses UsePythonVersion@0 for each matrix entry
     - Installs dev dependencies and runs lint/type/tests similar to GitHub Actions
     """
