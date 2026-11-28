@@ -1,8 +1,11 @@
 """Jenkins pipeline generation for WorkflowForge."""
 
+import logging
 from typing import Any
 
 from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
 
 
 class JenkinsStage(BaseModel):
@@ -294,7 +297,7 @@ class JenkinsPipeline(BaseModel):
 
         if generate_diagram:
             diagram_path = self.generate_diagram()
-            print(f"📊 Pipeline diagram saved: {diagram_path}")
+            logger.info("Pipeline diagram saved: %s", diagram_path)
 
 
 # Factory functions

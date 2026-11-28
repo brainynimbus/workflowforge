@@ -1,9 +1,12 @@
 """AWS CodeBuild BuildSpec generation for WorkflowForge."""
 
+import logging
 from typing import Any
 
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
+
+logger = logging.getLogger(__name__)
 
 
 class BuildPhase(BaseModel):
@@ -319,7 +322,7 @@ class BuildSpec(BaseModel):
 
         if generate_diagram:
             diagram_path = self.generate_diagram()
-            print(f"📊 BuildSpec diagram saved: {diagram_path}")
+            logger.info("BuildSpec diagram saved: %s", diagram_path)
 
 
 # Factory functions

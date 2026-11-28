@@ -421,6 +421,22 @@ MIT License - see [LICENSE](LICENSE) for details.
 - [YAML schema reference](https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema)
 - [Customize Python pipelines](https://learn.microsoft.com/en-us/azure/devops/pipelines/ecosystems/customize-python)
 
+## Logging
+
+WorkflowForge uses Python's standard logging library for operational messages.
+It does not configure the root logger or add output handlers. Applications can
+enable messages and choose their format and destination:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logging.getLogger("workflowforge").setLevel(logging.INFO)
+```
+
+Diagram creation is logged at INFO and skipped or unsuccessful optional scans at
+WARNING. The library no longer prints these messages directly to stdout.
+
 ## Python support policy
 
 WorkflowForge officially supports the three most recent stable Python minor releases (N-2). The current supported versions are Python 3.13, 3.14, and 3.15. When a new stable minor release becomes available, the oldest supported minor version is retired in a subsequent WorkflowForge release. Pre-release Python versions are outside official support.

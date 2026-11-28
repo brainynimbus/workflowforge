@@ -1,5 +1,6 @@
 """Clase principal para definir workflows de GitHub Actions."""
 
+import logging
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -7,6 +8,8 @@ from ruamel.yaml import YAML
 
 from .job import Job
 from .triggers import Trigger
+
+logger = logging.getLogger(__name__)
 
 
 class Workflow(BaseModel):
@@ -137,7 +140,7 @@ class Workflow(BaseModel):
 
         if generate_diagram:
             diagram_path = self.generate_diagram()
-            print(f"📊 Workflow diagram saved: {diagram_path}")
+            logger.info("Workflow diagram saved: %s", diagram_path)
 
         if scan_with_checkov:
             # Optional security scan of generated GitHub Actions workflow using Checkov
@@ -149,7 +152,7 @@ class Workflow(BaseModel):
 
                 checkov_path = shutil.which("checkov")
                 if checkov_path is None:
-                    print("⚠️ Checkov not found; skipping scan.")
+                    logger.warning("Checkov not found; skipping scan.")
                     return
 
                 target = Path(filepath).resolve()
@@ -158,10 +161,12 @@ class Workflow(BaseModel):
                 try:
                     target.relative_to(cwd)
                 except ValueError:
-                    print("⚠️ Skipping Checkov: target path is outside workspace.")
+                    logger.warning(
+                        "Skipping Checkov: target path is outside workspace."
+                    )
                     return
                 if not target.is_file():
-                    print("⚠️ Skipping Checkov: target file does not exist.")
+                    logger.warning("Skipping Checkov: target file does not exist.")
                     return
 
                 cmd = [
@@ -174,7 +179,7 @@ class Workflow(BaseModel):
                 subprocess.run(cmd, check=False)  # nosec B603
             except Exception:
                 # Soft-fail: scanning is optional
-                print("⚠️ Checkov scan encountered an error; continuing.")
+                logger.warning("Checkov scan encountered an error; continuing.")
 
     def _serialize_triggers(self) -> str | list[str] | dict[str, Any]:
         """Serialize triggers for YAML output."""

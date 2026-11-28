@@ -6,12 +6,16 @@ Python CI matrices and common steps.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
 # ------------------------- Steps -------------------------
+
+
+logger = logging.getLogger(__name__)
 
 
 class ADOStep(BaseModel):
@@ -191,17 +195,19 @@ class ADOPipeline(BaseModel):
 
                 checkov_path = shutil.which("checkov")
                 if checkov_path is None:
-                    print("⚠️ Checkov not found; skipping scan.")
+                    logger.warning("Checkov not found; skipping scan.")
                     return
                 target = Path(filepath).resolve()
                 cwd = Path(os.getcwd()).resolve()
                 try:
                     target.relative_to(cwd)
                 except ValueError:
-                    print("⚠️ Skipping Checkov: target path is outside workspace.")
+                    logger.warning(
+                        "Skipping Checkov: target path is outside workspace."
+                    )
                     return
                 if not target.is_file():
-                    print("⚠️ Skipping Checkov: target file does not exist.")
+                    logger.warning("Skipping Checkov: target file does not exist.")
                     return
                 cmd = [
                     checkov_path,
@@ -212,7 +218,7 @@ class ADOPipeline(BaseModel):
                 ]
                 subprocess.run(cmd, check=False)  # nosec B603
             except Exception:
-                print("⚠️ Checkov scan encountered an error; continuing.")
+                logger.warning("Checkov scan encountered an error; continuing.")
 
 
 def pipeline(
