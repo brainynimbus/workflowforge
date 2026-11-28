@@ -7,7 +7,13 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from .documentation import generate_workflow_readme
-from .pinning import check_jenkins
+from .pinning import (
+    check_image,
+    check_jenkins_step,
+    check_library,
+    collect_pinning_diagnostics,
+    pinning_comments,
+)
 from .visualization import visualizer
 
 logger = logging.getLogger(__name__)
@@ -130,7 +136,6 @@ class JenkinsPipeline(BaseModel):
 
     def to_jenkinsfile(self) -> str:
         """Convert to Jenkinsfile format."""
-        check_jenkins(self.model_dump())
         lines = []
 
         # WorkflowForge comment
@@ -139,7 +144,10 @@ class JenkinsPipeline(BaseModel):
 
         # Libraries (before pipeline block)
         if self.libraries:
-            for library in self.libraries:
+            for index, library in enumerate(self.libraries, 1):
+                with collect_pinning_diagnostics() as messages:
+                    check_library(library, f"Jenkins libraries[{index}]")
+                lines.extend(pinning_comments(messages, "//"))
                 lines.append(f"@Library('{library}') _")
             lines.append("")
 
@@ -156,6 +164,12 @@ class JenkinsPipeline(BaseModel):
         else:
             lines.append("    agent {")
             for key, value in agent_config.items():
+                if key == "docker":
+                    with collect_pinning_diagnostics() as messages:
+                        check_image(value, "Jenkins agent.docker")
+                    lines.extend(
+                        "        " + line for line in pinning_comments(messages, "//")
+                    )
                 lines.append(f"        {key} '{value}'")
             lines.append("    }")
 
@@ -214,7 +228,13 @@ class JenkinsPipeline(BaseModel):
             lines.append("    post {")
             for condition, actions in self.post.items():
                 lines.append(f"        {condition} {{")
-                for action in actions:
+                for index, action in enumerate(actions, 1):
+                    with collect_pinning_diagnostics() as messages:
+                        check_jenkins_step(action, f"Jenkins post.{condition}[{index}]")
+                    lines.extend(
+                        "            " + line
+                        for line in pinning_comments(messages, "//")
+                    )
                     lines.append(f"            {action}")
                 lines.append("        }")
             lines.append("    }")
@@ -235,14 +255,31 @@ class JenkinsPipeline(BaseModel):
             for name, parallel_stage in stage.parallel.items():
                 lines.append(f"{prefix}        '{name}': {{")
                 lines.append(f"{prefix}            steps {{")
-                for step in parallel_stage.steps:
+                for index, step in enumerate(parallel_stage.steps, 1):
+                    with collect_pinning_diagnostics() as messages:
+                        check_jenkins_step(
+                            step,
+                            f"Jenkins stages.{stage.name}.parallel.{name}.steps[{index}]",
+                        )
+                    lines.extend(
+                        f"{prefix}                {line}"
+                        for line in pinning_comments(messages, "//")
+                    )
                     lines.append(f"{prefix}                {step}")
                 lines.append(f"{prefix}            }}")
                 lines.append(f"{prefix}        }}")
             lines.append(f"{prefix}    }}")
         else:
             lines.append(f"{prefix}    steps {{")
-            for step in stage.steps:
+            for index, step in enumerate(stage.steps, 1):
+                with collect_pinning_diagnostics() as messages:
+                    check_jenkins_step(
+                        step, f"Jenkins stages.{stage.name}.steps[{index}]"
+                    )
+                lines.extend(
+                    f"{prefix}        {line}"
+                    for line in pinning_comments(messages, "//")
+                )
                 lines.append(f"{prefix}        {step}")
             lines.append(f"{prefix}    }}")
 

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Non-blocking pinning warnings for remote GitHub Actions references, Docker images, Git-backed Jenkins libraries and checkouts, and supported literal container and Git dependency commands.
+- Persistent pinning warning comments in generated YAML and Jenkinsfiles without changing pipeline values.
 
 ### Changed
 
