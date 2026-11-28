@@ -3,7 +3,12 @@
 import re
 import shlex
 import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
+
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 _COMMIT_SHA = re.compile(r"[0-9a-fA-F]{40}")
 _IMAGE_DIGEST = re.compile(r"[^\s@$]+@sha256:[0-9a-fA-F]{64}")
@@ -14,6 +19,30 @@ class PinningWarning(UserWarning):
     """A dependency reference is mutable or cannot be verified statically."""
 
 
+_diagnostics: ContextVar[list[str] | None] = ContextVar(
+    "pinning_diagnostics", default=None
+)
+
+
+@contextmanager
+def collect_pinning_diagnostics() -> Iterator[list[str]]:
+    """Collect messages independently of warning visibility."""
+    messages: list[str] = []
+    context_token = _diagnostics.set(messages)
+    try:
+        yield messages
+    finally:
+        _diagnostics.reset(context_token)
+
+
+def pinning_comments(messages: list[str], prefix: str = "#") -> list[str]:
+    """Render safe single-line comments, even for unusual model identifiers."""
+    return [
+        f"{prefix} WARNING (WorkflowForge pinning): {message}"
+        for message in dict.fromkeys(messages)
+    ]
+
+
 def _warn(location: str, reference: str, requirement: str) -> None:
     reason = (
         "cannot verify dynamic reference"
@@ -21,8 +50,17 @@ def _warn(location: str, reference: str, requirement: str) -> None:
         else "mutable or invalid reference"
     )
     # Do not print potentially sensitive values interpolated into references.
+    # Escape control characters and Unicode line separators before rendering
+    # diagnostics as source comments. Never include the raw dependency value.
+    safe_location = "".join(
+        char if char.isprintable() else ascii(char)[1:-1] for char in location
+    )
+    message = f"{safe_location}: {reason}; pin to {requirement}."
+    messages = _diagnostics.get()
+    if messages is not None:
+        messages.append(message)
     warnings.warn(
-        f"{location}: {reason}; pin to {requirement}.",
+        message,
         PinningWarning,
         stacklevel=3,
     )
@@ -223,44 +261,111 @@ def check_shell_dependencies(command: Any, location: str) -> None:
             check_image(image, f"{location}, line {index}")
 
 
-def check_github_actions(workflow: dict[str, Any]) -> None:
-    """Inspect GitHub Actions dependency-bearing fields, not arbitrary strings."""
-    for job_id, job in workflow.get("jobs", {}).items():
+def _commented(value: Any) -> Any:
+    """Convert plain serialized containers without mutating model data."""
+    if isinstance(value, dict):
+        return CommentedMap({key: _commented(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return CommentedSeq([_commented(item) for item in value])
+    return value
+
+
+def _annotate(container: Any, key: Any, messages: list[str]) -> None:
+    """Attach diagnostics to a YAML node, outside its scalar value."""
+    if messages:
+        comment = " | ".join(
+            line.removeprefix("# ") for line in pinning_comments(messages)
+        )
+        container.yaml_add_eol_comment(comment, key=key)
+
+
+def annotate_github_actions(workflow: dict[str, Any]) -> Any:
+    """Check and annotate GitHub Actions references at their YAML fields."""
+    data = _commented(workflow)
+    for job_id, job in data.get("jobs", {}).items():
         location = f"GitHub Actions jobs.{job_id}"
-        if "uses" in job:
-            check_action(job["uses"], f"{location}.uses")
-        if "container" in job:
-            check_image(job["container"], f"{location}.container")
+        for field, check in (("uses", check_action), ("container", check_image)):
+            if field in job:
+                with collect_pinning_diagnostics() as messages:
+                    check(job[field], f"{location}.{field}")
+                target = job[field]
+                if (
+                    field == "container"
+                    and isinstance(target, dict)
+                    and "image" in target
+                ):
+                    _annotate(target, "image", messages)
+                else:
+                    _annotate(job, field, messages)
         for name, service in (job.get("services") or {}).items():
-            check_image(service, f"{location}.services.{name}")
+            with collect_pinning_diagnostics() as messages:
+                check_image(service, f"{location}.services.{name}")
+            if isinstance(service, dict) and "image" in service:
+                _annotate(service, "image", messages)
+            else:
+                _annotate(job["services"], name, messages)
         for index, step in enumerate(job.get("steps") or [], 1):
             step_path = f"{location}.steps[{index}]"
             if "uses" in step:
-                check_action(step["uses"], f"{step_path}.uses")
-                _check_checkout(step, step_path)
+                with collect_pinning_diagnostics() as messages:
+                    check_action(step["uses"], f"{step_path}.uses")
+                _annotate(step, "uses", messages)
+                with collect_pinning_diagnostics() as messages:
+                    _check_checkout(step, step_path)
+                inputs = step.get("with") or {}
+                if "ref" in inputs:
+                    _annotate(inputs, "ref", messages)
+                elif "repository" in inputs:
+                    _annotate(inputs, "repository", messages)
             if "run" in step:
-                check_shell_dependencies(step["run"], f"{step_path}.run")
+                with collect_pinning_diagnostics() as messages:
+                    check_shell_dependencies(step["run"], f"{step_path}.run")
+                _annotate(step, "run", messages)
+    return data
 
 
-def check_azure_devops(pipeline: dict[str, Any]) -> None:
-    """Check Azure inline scripts. Task versions and hosted pools are not SHAs."""
-    for job in pipeline.get("jobs", []):
+def annotate_azure_devops(pipeline: dict[str, Any]) -> Any:
+    """Annotate inline script fields without modifying their content."""
+    data = _commented(pipeline)
+    for job in data.get("jobs", []):
         location = f"Azure DevOps jobs.{job.get('job', '?')}"
         for index, step in enumerate(job.get("steps", []), 1):
             if "script" in step:
-                check_shell_dependencies(
-                    step["script"], f"{location}.steps[{index}].script"
-                )
+                with collect_pinning_diagnostics() as messages:
+                    check_shell_dependencies(
+                        step["script"], f"{location}.steps[{index}].script"
+                    )
+                _annotate(step, "script", messages)
+    return data
+
+
+def annotate_codebuild(buildspec: dict[str, Any]) -> Any:
+    """Annotate individual CodeBuild commands."""
+    data = _commented(buildspec)
+    for phase, config in data.get("phases", {}).items():
+        for key in ("commands", "finally"):
+            for index, command in enumerate(config.get(key, [])):
+                with collect_pinning_diagnostics() as messages:
+                    check_shell_dependencies(
+                        command, f"CodeBuild phases.{phase}.{key}[{index + 1}]"
+                    )
+                _annotate(config[key], index, messages)
+    return data
+
+
+def check_github_actions(workflow: dict[str, Any]) -> None:
+    """Inspect GitHub Actions dependencies."""
+    annotate_github_actions(workflow)
+
+
+def check_azure_devops(pipeline: dict[str, Any]) -> None:
+    """Inspect Azure inline scripts."""
+    annotate_azure_devops(pipeline)
 
 
 def check_codebuild(buildspec: dict[str, Any]) -> None:
-    """Check BuildSpec phase commands; the project image is configured externally."""
-    for phase, config in buildspec.get("phases", {}).items():
-        for key in ("commands", "finally"):
-            for index, command in enumerate(config.get(key, []), 1):
-                check_shell_dependencies(
-                    command, f"CodeBuild phases.{phase}.{key}[{index}]"
-                )
+    """Inspect BuildSpec commands."""
+    annotate_codebuild(buildspec)
 
 
 _DOCKER_IMAGE = re.compile(r"""\bdocker\.image\(\s*(['"])([^'"]+)\1\s*\)""")

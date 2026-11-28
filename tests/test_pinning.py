@@ -276,3 +276,79 @@ def test_inline_pinned_or_local_git_dependency(command):
     with warnings.catch_warnings():
         warnings.simplefilter("error", PinningWarning)
         check_shell_dependencies(command, "script")
+
+
+def test_github_comments_preserve_values_when_warnings_are_ignored():
+    workflow = gh.workflow(name="Test", on=gh.on_push())
+    job = gh.job(runs_on="ubuntu-latest")
+    job.container = {"image": "python:3"}
+    job.services = {"db": {"image": "postgres:17"}}
+    job.add_step(gh.action("actions/checkout@v4", with_={"ref": "main"}))
+    job.add_step(gh.action(f"actions/setup-python@{SHA}"))
+    script = "echo start\ndocker pull alpine:3\necho end"
+    job.add_step(gh.run(script))
+    workflow.add_job("test", job)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", PinningWarning)
+        content = workflow.to_yaml()
+    assert content.count("WARNING (WorkflowForge pinning)") == 5
+    data = yaml.safe_load(content)["jobs"]["test"]
+    assert data["container"]["image"] == "python:3"
+    assert data["services"]["db"]["image"] == "postgres:17"
+    assert data["steps"][0]["uses"] == "actions/checkout@v4"
+    assert data["steps"][0]["with"]["ref"] == "main"
+    assert data["steps"][2]["run"] == script
+    assert "WARNING" not in next(
+        line for line in content.splitlines() if f"actions/setup-python@{SHA}" in line
+    )
+
+
+def test_codebuild_comments_preserve_commands():
+    spec = cb.buildspec()
+    commands = ["docker pull alpine:3", f"docker pull alpine@{DIGEST}"]
+    phase = cb.phase()
+    for command in commands:
+        phase.add_command(command)
+    phase.finally_commands = ["docker pull busybox:latest"]
+    spec.set_build_phase(phase)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", PinningWarning)
+        content = spec.to_yaml()
+    assert content.count("WARNING (WorkflowForge pinning)") == 2
+    parsed = yaml.safe_load(content)["phases"]["build"]
+    assert parsed["commands"] == commands
+    assert parsed["finally"] == ["docker pull busybox:latest"]
+
+
+def test_azure_comments_preserve_multiline_script():
+    pipeline = ado.pipeline()
+    script = "echo start\ndocker pull alpine:3\necho end"
+    pipeline.add_job(ado.job("test").add_step(ado.script(script)))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", PinningWarning)
+        content = pipeline.to_yaml()
+    assert content.count("WARNING (WorkflowForge pinning)") == 1
+    assert yaml.safe_load(content)["jobs"][0]["steps"][0]["script"] == script
+
+
+def test_jenkins_comments_are_standalone_and_adjacent():
+    pipeline = jenkins.pipeline()
+    pipeline.add_library("shared@main")
+    pipeline.set_agent(jenkins.agent_docker("alpine:3"))
+    pipeline.add_stage(
+        jenkins.stage("Build").add_step("sh 'docker pull busybox:latest'")
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", PinningWarning)
+        content = pipeline.to_jenkinsfile()
+    lines = content.splitlines()
+    for reference in (
+        "@Library('shared@main')",
+        "docker 'alpine:3'",
+        "sh 'docker pull busybox:latest'",
+    ):
+        index = next(i for i, line in enumerate(lines) if reference in line)
+        assert (
+            lines[index - 1].lstrip().startswith("// WARNING (WorkflowForge pinning)")
+        )
+    assert content.count("WARNING (WorkflowForge pinning)") == 3

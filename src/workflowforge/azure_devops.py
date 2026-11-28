@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
-from .pinning import check_azure_devops
+from .pinning import annotate_azure_devops
 
 # ------------------------- Steps -------------------------
 
@@ -164,7 +164,7 @@ class ADOPipeline(BaseModel):
             data["variables"] = self.variables
         data["jobs"] = [j.to_dict() for j in self.jobs]
 
-        check_azure_devops(data)
+        data = annotate_azure_devops(data)
 
         yaml = YAML()
         yaml.default_flow_style = False

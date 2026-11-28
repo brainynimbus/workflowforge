@@ -65,7 +65,7 @@ README generation uses local templates without external services.
 
 ## Immutable dependency pinning
 
-WorkflowForge emits a `PinningWarning` during pipeline serialization when it detects mutable GitHub Actions references or container images without a SHA-256 digest. Generation and saving continue normally; references are not rewritten or resolved over the network.
+WorkflowForge emits a `PinningWarning` during pipeline serialization when it detects mutable GitHub Actions references or container images without a SHA-256 digest. Generation and saving continue normally; references are not rewritten or resolved over the network. Generated YAML and Jenkinsfiles also include adjacent pinning warning comments, even when Python warning filters suppress the console warning.
 
 - GitHub Actions: remote actions and reusable workflow references, Docker actions, job containers and services.
 - Jenkins: Docker agents, literal Docker Pipeline image calls, Git-backed shared libraries, and GitSCM checkout revisions.

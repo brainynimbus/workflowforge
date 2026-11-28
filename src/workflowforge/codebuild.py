@@ -5,7 +5,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
-from .pinning import check_codebuild
+from .pinning import annotate_codebuild
 
 
 class BuildPhase(BaseModel):
@@ -251,7 +251,7 @@ class BuildSpec(BaseModel):
         if self.reports:
             data["reports"] = self.reports
 
-        check_codebuild(data)
+        data = annotate_codebuild(data)
 
         yaml = YAML()
         yaml.default_flow_style = False

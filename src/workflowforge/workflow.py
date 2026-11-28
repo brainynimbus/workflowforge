@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
 from .job import Job
-from .pinning import check_github_actions
+from .pinning import annotate_github_actions
 from .triggers import Trigger
 
 
@@ -63,7 +63,7 @@ class Workflow(BaseModel):
         if self.permissions:
             workflow_dict["permissions"] = self.permissions
 
-        check_github_actions(workflow_dict)
+        workflow_dict = annotate_github_actions(workflow_dict)
 
         yaml = YAML()
         yaml.default_flow_style = False
