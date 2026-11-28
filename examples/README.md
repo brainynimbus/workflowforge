@@ -11,7 +11,7 @@ from workflowforge import github_actions
 
 workflow = github_actions.workflow(name="CI")
 job = github_actions.job(runs_on="ubuntu-latest")
-job.add_step(github_actions.action("actions/checkout@11d5960a326750d5838078e36cf38b85af677262"))
+job.add_step(github_actions.action("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"))
 ```
 
 ## Examples
