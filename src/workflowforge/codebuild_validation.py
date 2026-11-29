@@ -33,14 +33,39 @@ def validate_codebuild_extensions(data: dict[str, Any]) -> list[tuple[str, str]]
     def error(path: str, message: str) -> None:
         errors.append((path, message))
 
-    env = data.get("env", {})
-    if "shell" in env and env["shell"] not in (
-        "bash",
-        "/bin/sh",
-        "powershell.exe",
-        "cmd.exe",
-    ):
-        error("env.shell", "Unsupported CodeBuild shell")
+    legacy = str(data.get("version")) == "0.1"
+    env_key = "environment_variables" if legacy else "env"
+    wrong_env_key = "env" if legacy else "environment_variables"
+    variables_key = "plaintext" if legacy else "variables"
+    wrong_variables_key = "variables" if legacy else "plaintext"
+    if wrong_env_key in data:
+        error(wrong_env_key, f"Use {env_key} for this buildspec version")
+    env = data.get(env_key, {})
+    if not isinstance(env, dict):
+        error(env_key, "Environment must be a mapping")
+    else:
+        if wrong_variables_key in env:
+            error(
+                f"{env_key}.{wrong_variables_key}",
+                f"Use {variables_key} for this buildspec version",
+            )
+        if variables_key in env:
+            variables = env[variables_key]
+            if not isinstance(variables, dict) or any(
+                not _text(name) or not isinstance(value, str)
+                for name, value in variables.items()
+            ):
+                error(
+                    f"{env_key}.{variables_key}",
+                    "Expected a mapping of names to strings",
+                )
+        if "shell" in env and env["shell"] not in (
+            "bash",
+            "/bin/sh",
+            "powershell.exe",
+            "cmd.exe",
+        ):
+            error(f"{env_key}.shell", "Unsupported CodeBuild shell")
     for phase, config in data.get("phases", {}).items():
         path = f"phases.{phase}"
         if (phase != "install" or "commands" in config) and not _strings(

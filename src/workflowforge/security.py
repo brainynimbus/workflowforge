@@ -470,6 +470,10 @@ def _azure(data: dict[str, Any], scan: _Scan) -> None:
 
 def _codebuild(data: dict[str, Any], scan: _Scan) -> None:
     scan.variables((data.get("env") or {}).get("variables"), "env.variables")
+    scan.variables(
+        (data.get("environment_variables") or {}).get("plaintext"),
+        "environment_variables.plaintext",
+    )
     batch = data.get("batch", {})
     for mode in ("build-list", "build-graph"):
         for index, task in enumerate(batch.get(mode, [])):

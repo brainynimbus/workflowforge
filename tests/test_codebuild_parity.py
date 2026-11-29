@@ -7,6 +7,7 @@ from ruamel.yaml import YAML
 from workflowforge import aws_codebuild as cb
 from workflowforge import ValidationError
 from workflowforge.codebuild_validation import validate_codebuild_extensions
+from workflowforge.pipeline_validation import render_validated
 
 IMAGE = "example.invalid/builder@sha256:" + "a" * 64
 
@@ -522,15 +523,125 @@ def test_explicit_empty_cache_is_not_dropped():
     assert any(d.location == "cache.paths" for d in model.validate().errors)
 
 
-@pytest.mark.parametrize("version", ["0.1", "0.2"])
 @pytest.mark.parametrize("shell", ["bash", "/bin/sh", "powershell.exe", "cmd.exe"])
-def test_versions_shells_and_cache_save(version, shell):
+def test_shells_and_cache_save(shell):
     model = spec()
-    model.version = version
     model.set_env(cb.BuildEnvironment(shell=shell, git_credential_helper=True))
     model.set_cache(cb.BuildCache(paths=["cache/**/*"], action="save"))
     data = native(model)
-    assert data["version"] == version
+    assert data["version"] == "0.2"
     assert data["env"] == {"shell": shell, "git-credential-helper": "yes"}
     assert data["cache"] == {"paths": ["cache/**/*"], "action": "save"}
     model.validate().require_valid(include_warnings=True)
+
+
+@pytest.mark.parametrize(
+    "version,env_key,variables_key",
+    [("0.1", "environment_variables", "plaintext"), ("0.2", "env", "variables")],
+)
+def test_native_version_environment(version, env_key, variables_key, tmp_path):
+    model = spec()
+    model.version = version
+    model.set_env(
+        cb.BuildEnvironment(variables={"MODE": "test", "EMPTY": "", "COUNT": "0"})
+    )
+    data = native(model)
+    assert data == {
+        "version": version,
+        env_key: {variables_key: {"MODE": "test", "EMPTY": "", "COUNT": "0"}},
+        "phases": {"build": {"commands": ["echo build"]}},
+    }
+    target = tmp_path / "buildspec.yml"
+    model.save(str(target), strict=True, generate_diagram=False)
+    assert YAML(typ="safe").load(target.read_text()) == data
+
+
+@pytest.mark.parametrize(
+    "version,environment,location",
+    [
+        ("0.1", "env: {variables: {MODE: test}}", "env"),
+        (
+            "0.1",
+            "environment_variables: {variables: {MODE: test}}",
+            "environment_variables.variables",
+        ),
+        (
+            "0.2",
+            "environment_variables: {plaintext: {MODE: test}}",
+            "environment_variables",
+        ),
+        ("0.2", "env: {plaintext: {MODE: test}}", "env.plaintext"),
+        ("0.1", "environment_variables: invalid", "environment_variables"),
+        (
+            "0.1",
+            "environment_variables: {plaintext: invalid}",
+            "environment_variables.plaintext",
+        ),
+        (
+            "0.1",
+            "environment_variables: {plaintext: {MODE: 3}}",
+            "environment_variables.plaintext",
+        ),
+        ("0.2", "env: {variables: {'': test}}", "env.variables"),
+    ],
+)
+def test_version_schema_rejects_wrong_environment(version, environment, location):
+    _, result = render_validated(
+        "codebuild",
+        lambda: f'version: "{version}"\n{environment}\nphases: {{build: {{commands: [echo ok]}}}}\n',
+    )
+    assert any(
+        d.location == location and d.code == "CODEBUILD_SCHEMA" for d in result.errors
+    )
+
+
+def test_legacy_environment_diagnostics(tmp_path):
+    model = spec()
+    model.version = "0.1"
+    model.set_env(
+        cb.BuildEnvironment(
+            variables={
+                "API_TOKEN": "example-test-value",
+                "GIT_SSL_NO_VERIFY": "true",
+            }
+        )
+    )
+    warnings = model.validate().warnings
+    assert {(d.code, d.location) for d in warnings} == {
+        ("SEC004", "environment_variables.plaintext.API_TOKEN"),
+        ("SEC007", "environment_variables.plaintext.GIT_SSL_NO_VERIFY"),
+    }
+    assert "example-test-value" not in str(warnings)
+    target = tmp_path / "buildspec.yml"
+    with pytest.raises(ValidationError):
+        model.save(str(target), strict=True, generate_diagram=False)
+    assert not target.exists()
+
+
+def test_legacy_environment_preserves_other_fields():
+    model = spec()
+    model.version = "0.1"
+    model.set_env(
+        cb.BuildEnvironment(
+            shell="bash",
+            variables={"MODE": "test"},
+            git_credential_helper=False,
+            parameter_store={"CONFIG": "/example/config"},
+            secrets_manager={"CREDENTIAL": "example/credential"},
+            exported_variables=["BUILD_ID"],
+        )
+    )
+    assert native(model)["environment_variables"] == {
+        "shell": "bash",
+        "plaintext": {"MODE": "test"},
+        "git-credential-helper": "no",
+        "parameter-store": {"CONFIG": "/example/config"},
+        "secrets-manager": {"CREDENTIAL": "example/credential"},
+        "exported-variables": ["BUILD_ID"],
+    }
+    # Preservation of fields is not certification of every historical combination.
+    assert not model.validate().warnings
+    model.env.shell = "unknown"
+    assert any(
+        d.location == "environment_variables.shell" for d in model.validate().errors
+    )

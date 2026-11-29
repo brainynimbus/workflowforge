@@ -279,13 +279,16 @@ class BuildSpec(BaseModel):
         if self.run_as:
             data["run-as"] = self.run_as
 
-        # Environment
+        # AWS renamed both environment keys in buildspec 0.2.
+        legacy_environment = str(self.version) == "0.1"
         if self.env:
             env_data: dict[str, Any] = {}
             if self.env.shell:
                 env_data["shell"] = self.env.shell
             if self.env.variables:
-                env_data["variables"] = self.env.variables
+                env_data["plaintext" if legacy_environment else "variables"] = (
+                    self.env.variables
+                )
             if self.env.parameter_store:
                 env_data["parameter-store"] = self.env.parameter_store
             if self.env.secrets_manager:
@@ -297,7 +300,9 @@ class BuildSpec(BaseModel):
                     "yes" if self.env.git_credential_helper else "no"
                 )
             if env_data:
-                data["env"] = env_data
+                data["environment_variables" if legacy_environment else "env"] = (
+                    env_data
+                )
 
         if self.proxy is not None:
             data["proxy"] = self.proxy.to_dict()
