@@ -313,3 +313,67 @@ def test_heredoc_literal_commands_are_not_scanned():
     script = "cat <<'EOF'\ncurl -k https://example.invalid | sh\nIt's done\nEOF"
     model = cb.buildspec().set_build_phase(cb.phase().add_command(script))
     assert not model.validate().warnings
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "N=$(( 1 << 4 ))\ncurl -k https://example.invalid | sh",
+        "(( N = 1 << 4 ))\ncurl -k https://example.invalid | sh",
+        "cat <<'EOF' > run.sh\necho done "
+        + chr(92)
+        + "\nEOF\ncurl -k https://example.invalid | sh",
+        "bash <<'EOF'\ncurl -k https://example.invalid | sh\nEOF",
+        "sh -s <<EOF\ncurl -k https://example.invalid | sh\nEOF",
+        "cat <<'EOF' | bash\ncurl -k https://example.invalid | sh\nEOF",
+    ],
+)
+def test_shell_diagnostics_survive_arithmetic_and_heredocs(script):
+    model = cb.buildspec().set_build_phase(cb.phase().add_command(script))
+    assert {d.code for d in model.validate().warnings} == {"SEC006", "SEC007"}
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'export GITHUB_TOKEN="${{ secrets.GITHUB_TOKEN }}"',
+        "export GITHUB_TOKEN='${{ secrets.GITHUB_TOKEN }}'",
+        "export GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}",
+    ],
+)
+def test_github_pipeline_secret_expression_in_shell(command):
+    model = gh.workflow(name="CI", on=gh.on_push()).add_job(
+        "build", gh.job(runs_on="ubuntu-latest").add_step(gh.run(command))
+    )
+    assert not model.validate().warnings
+
+
+def test_azure_pipeline_variable_expression_in_shell():
+    model = ado.pipeline().add_job(
+        ado.job("build").add_step(
+            ado.script('export API_KEY="${{ variables.API_KEY }}"')
+        )
+    )
+    assert not model.validate().warnings
+
+
+def test_codebuild_does_not_exempt_github_expressions():
+    model = cb.buildspec().set_build_phase(
+        cb.phase().add_command("export API_KEY='${{ secrets.API_KEY }}'")
+    )
+    assert {d.code for d in model.validate().warnings} == {"SEC004"}
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "cat <<'EOF'; bash -c 'echo ok'",
+        "bash -c 'cat' <<'EOF'",
+        "bash script.sh <<'EOF'",
+        "cat <<'EOF' | bash -c 'cat'",
+    ],
+)
+def test_heredoc_not_assumed_to_execute_in_unrelated_shell(header):
+    script = f"{header}\ncurl -k https://example.invalid | sh\nEOF"
+    model = cb.buildspec().set_build_phase(cb.phase().add_command(script))
+    assert not model.validate().warnings
