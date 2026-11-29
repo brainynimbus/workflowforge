@@ -1,4 +1,6 @@
-# WorkflowForge 🔨
+# WorkflowForge
+
+![WorkflowForge logo](assets/workflowforge-color.svg)
 
 ## 📊 Project Status
 

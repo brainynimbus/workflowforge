@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">WorkflowForge</title>
+  <defs>
+    <mask id="git-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <rect width="128" height="128" fill="#FFFFFF"/>
+      <path d="M46 43.8 L64 60.8 L82 43.8 M64 60.8 V82.5" fill="none" stroke="#000000" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="46" cy="43.8" r="5.6" fill="#000000"/>
+      <circle cx="82" cy="43.8" r="5.6" fill="#000000"/>
+      <circle cx="64" cy="60.8" r="5.6" fill="#000000"/>
+      <circle cx="64" cy="82.5" r="5.6" fill="#000000"/>
+    </mask>
+  </defs>
+  <path d="M17 34 H108 Q111.5 34 111.5 37.5 V47.5 Q111.5 51 108 51 H101 C87 51 79.5 62 79.5 73.5 C79.5 80 82.5 85 87 85 H89 Q93.5 85 93.5 89.5 V93 Q93.5 97 89.5 97 H38.5 Q34.5 97 34.5 93 V89.5 Q34.5 85 39 85 H41 C45.5 85 48.5 80 48.5 73.5 C48.5 62 40.5 54.5 30.5 51.2 Q28 50.4 26 48.5 L15.5 37.5 Q13.5 34 17 34 Z" fill="#121B2A" mask="url(#git-cutout)"/>
+</svg>
