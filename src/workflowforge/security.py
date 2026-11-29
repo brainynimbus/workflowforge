@@ -9,6 +9,8 @@ import shlex
 from typing import Any
 import warnings
 
+from .reusable_workflows import expression_contexts
+
 
 class SecurityWarning(UserWarning):
     """An advisory finding from the preventive security checks."""
@@ -36,6 +38,7 @@ _MESSAGES = {
     "SEC005": "Privileged container execution; use the least privileges required.",
     "SEC006": "Remote content is piped directly into a shell; verify it before execution.",
     "SEC007": "TLS certificate verification appears disabled; verify peer certificates.",
+    "SEC008": "Write-capable cache access may bypass low-trust cache restrictions; prefer read-only access.",
 }
 
 _SECRET_KEY = re.compile(
@@ -356,8 +359,51 @@ def _github(data: dict[str, Any], scan: _Scan) -> None:
     target = events == "pull_request_target" or (
         isinstance(events, (dict, list)) and "pull_request_target" in events
     )
+    event_names = [events] if isinstance(events, str) else events
+    # A reusable workflow may inherit a low-trust event from its caller.
+    low_trust = any(
+        event
+        not in {
+            "push",
+            "workflow_dispatch",
+            "repository_dispatch",
+            "delete",
+            "registry_package",
+            "page_build",
+            "schedule",
+            "pull_request",
+        }
+        for event in event_names
+    )
+    call = events.get("workflow_call") if isinstance(events, dict) else None
+    declarations = call.get("inputs") if isinstance(call, dict) else None
+    if isinstance(declarations, dict):
+        for name, declaration in declarations.items():
+            if isinstance(name, str) and isinstance(declaration, dict):
+                scan.credential(
+                    name,
+                    declaration.get("default"),
+                    f"on.workflow_call.inputs.{name}.default",
+                )
     for name, job in data.get("jobs", {}).items():
         path = f"jobs.{name}"
+        if low_trust and job.get("cache-mode", data.get("cache-mode")) in (
+            "write",
+            "write-only",
+        ):
+            location = f"{path}.cache-mode" if "cache-mode" in job else "cache-mode"
+            scan.add("SEC008", location)
+        if "uses" in job:
+            scan.variables(job.get("with"), f"{path}.with")
+            secrets = job.get("secrets")
+            if isinstance(secrets, dict):
+                for name, value in secrets.items():
+                    if (
+                        isinstance(value, str)
+                        and value.strip()
+                        and not expression_contexts(value)
+                    ):
+                        scan.add("SEC004", f"{path}.secrets.{name}")
         scan.permissions(job.get("permissions"), f"{path}.permissions")
         scan.variables(job.get("env"), f"{path}.env")
         containers = {

@@ -10,6 +10,8 @@ import warnings
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
+from .reusable_workflows import is_local_workflow_reference
+
 _COMMIT_SHA = re.compile(r"[0-9a-fA-F]{40}")
 _IMAGE_DIGEST = re.compile(r"[^\s@$]+@sha256:[0-9a-fA-F]{64}")
 _DYNAMIC = re.compile(r"\$|\{\{|\$\(")
@@ -108,6 +110,12 @@ def check_action(reference: Any, location: str) -> None:
     repository, separator, revision = reference.rpartition("@")
     if not separator or not repository or not _COMMIT_SHA.fullmatch(revision):
         _warn(location, reference, "a full Git commit SHA (40 hex characters)")
+
+
+def check_workflow_reference(reference: Any, location: str) -> None:
+    """Check a reusable workflow, including the native same-commit syntax."""
+    if not is_local_workflow_reference(reference):
+        check_action(reference, location)
 
 
 def check_git_revision(reference: str, location: str) -> None:
@@ -304,7 +312,10 @@ def annotate_github_actions(workflow: dict[str, Any]) -> Any:
     data = _commented(workflow)
     for job_id, job in data.get("jobs", {}).items():
         location = f"GitHub Actions jobs.{job_id}"
-        for field, check in (("uses", check_action), ("container", check_image)):
+        for field, check in (
+            ("uses", check_workflow_reference),
+            ("container", check_image),
+        ):
             if field in job:
                 with collect_pinning_diagnostics() as messages:
                     check(job[field], f"{location}.{field}")

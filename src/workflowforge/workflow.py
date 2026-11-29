@@ -1,4 +1,4 @@
-"""Clase principal para definir workflows de GitHub Actions."""
+"""Define GitHub Actions workflows."""
 
 from io import StringIO
 import logging
@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from ruamel.yaml import YAML
 
 from .documentation import generate_workflow_readme
@@ -15,6 +15,7 @@ from .generated_header import generated_header
 from .job import Job
 from .pinning import annotate_github_actions
 from .pipeline_validation import render_validated, ValidationResult
+from .reusable_workflows import CacheMode, Concurrency, ReusableWorkflowJob
 from .security import security_comments
 from .triggers import Trigger
 from .visualization import visualizer
@@ -25,25 +26,43 @@ logger = logging.getLogger(__name__)
 class Workflow(BaseModel):
     """Represents a complete GitHub Actions workflow."""
 
-    name: str = Field(..., description="Nombre del workflow")
+    name: str = Field(..., description="Workflow name")
+    run_name: str | None = None
+    cache_mode: CacheMode | None = None
     on: dict[str, Any] | Trigger | list[Trigger] = Field(
-        ..., description="Eventos que disparan el workflow", union_mode="left_to_right"
+        ..., description="Workflow triggers", union_mode="left_to_right"
     )
-    jobs: dict[str, Job] = Field(default_factory=dict, description="Jobs del workflow")
+    jobs: dict[str, Job | ReusableWorkflowJob] = Field(
+        default_factory=dict, description="Workflow jobs"
+    )
     env: dict[str, str] | None = Field(
-        None, description="Variables de entorno globales"
+        None, description="Workflow environment variables"
     )
-    defaults: dict[str, Any] | None = Field(
-        None, description="Configuraciones por defecto"
-    )
-    concurrency: str | dict[str, Any] | None = Field(
-        None, description="Control de concurrencia"
+    defaults: dict[str, Any] | None = Field(None, description="Default settings")
+    concurrency: str | Concurrency | dict[str, Any] | None = Field(
+        None, description="Concurrency control"
     )
     permissions: dict[str, str] | Literal["read-all", "write-all"] | None = Field(
-        None, description="Permisos del workflow"
+        None, description="Workflow permissions"
     )
 
-    def add_job(self, job_id: str, job: Job) -> "Workflow":
+    @field_validator("jobs", mode="before")
+    @classmethod
+    def _parse_call_jobs(cls, value: Any) -> Any:
+        # Do not silently discard call-only keys through the legacy Job model.
+        if not isinstance(value, dict):
+            return value
+        return {
+            key: (
+                ReusableWorkflowJob.model_validate(job)
+                if isinstance(job, dict)
+                and {"uses", "with", "with_", "secrets"} & job.keys()
+                else job
+            )
+            for key, job in value.items()
+        }
+
+    def add_job(self, job_id: str, job: Job | ReusableWorkflowJob) -> "Workflow":
         """Add a job to the workflow."""
         self.jobs[job_id] = job
         return self
@@ -66,13 +85,21 @@ class Workflow(BaseModel):
             },
         }
 
+        if self.run_name is not None:
+            workflow_dict["run-name"] = self.run_name
+        if self.cache_mode is not None:
+            workflow_dict["cache-mode"] = self.cache_mode
         if self.env:
             workflow_dict["env"] = self.env
         if self.defaults:
             workflow_dict["defaults"] = self.defaults
-        if self.concurrency:
-            workflow_dict["concurrency"] = self.concurrency
-        if self.permissions:
+        if self.concurrency is not None:
+            workflow_dict["concurrency"] = (
+                self.concurrency.model_dump(by_alias=True, exclude_none=True)
+                if isinstance(self.concurrency, Concurrency)
+                else self.concurrency
+            )
+        if self.permissions is not None:
             workflow_dict["permissions"] = self.permissions
 
         security = security_comments("github", workflow_dict)

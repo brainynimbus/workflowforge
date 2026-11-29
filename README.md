@@ -176,6 +176,7 @@ YAML/Jenkinsfile header comments. Direct serialization also emits
 | SEC005 | Explicit privileged Docker/Podman commands, GitHub container options, Jenkins Docker inside options  |
 | SEC006 | Direct curl/wget-to-shell pipelines                                                                  |
 | SEC007 | Recognized curl, wget, Git and environment TLS verification bypasses                                 |
+| SEC008 | Explicit write-capable GitHub cache modes on potentially low-trust triggers                          |
 
 The checks do not execute scripts, resolve expressions, query external systems,
 or scan arbitrary source files. Recognized shell runtime substitutions and composed variable references are
@@ -287,6 +288,13 @@ print(workflow.to_yaml())
 workflow.save(".github/workflows/hello.yml", generate_readme=True, generate_diagram=True)
 # Creates: hello.yml + hello_README.md + My_Workflow.png
 ```
+
+### Reusable workflows
+
+Use typed inputs, outputs and secrets with `on_workflow_call()` and invoke
+the reusable workflow with `call_workflow()`. See the
+[GitHub Actions parity inventory](docs/github-actions-parity.md) for examples,
+supported features, security guidance and remaining gaps.
 
 ### Jenkins Pipeline Usage
 

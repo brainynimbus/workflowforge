@@ -5,6 +5,16 @@ Provides all GitHub Actions specific functionality in a single namespace.
 """
 
 from .job import Job
+from .reusable_workflows import (
+    call_workflow,
+    Concurrency,
+    on_workflow_call,
+    ReusableWorkflowJob,
+    WorkflowCallInput,
+    WorkflowCallOutput,
+    WorkflowCallSecret,
+    WorkflowCallTrigger,
+)
 from .secrets import github_context, GitHubContext, Secret, secret, Variable, variable
 from .step import action, ActionStep, run, RunStep, Step
 from .strategy import Matrix, matrix, Strategy, strategy
@@ -34,6 +44,14 @@ release_trigger = ReleaseTrigger
 __all__ = [
     "Workflow",
     "Job",
+    "ReusableWorkflowJob",
+    "WorkflowCallTrigger",
+    "WorkflowCallInput",
+    "WorkflowCallOutput",
+    "WorkflowCallSecret",
+    "Concurrency",
+    "call_workflow",
+    "on_workflow_call",
     "Step",
     "ActionStep",
     "RunStep",

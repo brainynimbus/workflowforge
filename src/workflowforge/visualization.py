@@ -45,10 +45,12 @@ class PipelineVisualizer(BaseModel):
 
         # Jobs
         for job_name, job in workflow.jobs.items():
-            steps_count = len(job.steps) if hasattr(job, "steps") else 0
-            runs_on = getattr(job, "runs_on", "ubuntu-latest")
-
-            label = f"{job_name}\\nRuns on: {runs_on}\\nSteps: {steps_count}"
+            if hasattr(job, "uses"):
+                label = f"{job_name}\\nReusable workflow"
+            else:
+                steps_count = len(job.steps) if hasattr(job, "steps") else 0
+                runs_on = getattr(job, "runs_on", "ubuntu-latest")
+                label = f"{job_name}\\nRuns on: {runs_on}\\nSteps: {steps_count}"
             dot.append(f'    {job_name} [label="{label}"];')
 
             # Connect trigger to job

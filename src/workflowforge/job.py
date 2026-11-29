@@ -1,10 +1,11 @@
-"""Definición de Jobs para workflows de GitHub Actions."""
+"""Define execution jobs for GitHub Actions workflows."""
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .environment import Environment
+from .reusable_workflows import CacheMode, Concurrency
 from .step import Step
 from .strategy import Strategy
 
@@ -12,29 +13,30 @@ from .strategy import Strategy
 class Job(BaseModel):
     """Represents a job in a GitHub Actions workflow."""
 
-    runs_on: str | list[str] = Field(..., description="Runner donde ejecutar el job")
-    steps: list[Step] = Field(default_factory=list, description="Pasos del job")
-    needs: str | list[str] | None = Field(None, description="Jobs de los que depende")
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str | None = None
+    concurrency: str | Concurrency | None = None
+    cache_mode: CacheMode | None = Field(None, alias="cache-mode")
+    runs_on: str | list[str] = Field(..., description="Job runner")
+    steps: list[Step] = Field(default_factory=list, description="Job steps")
+    needs: str | list[str] | None = Field(None, description="Job dependencies")
     if_condition: str | None = Field(
-        None, alias="if", description="Condición para ejecutar el job"
+        None, alias="if", description="Job execution condition"
     )
-    strategy: Strategy | None = Field(None, description="Estrategia de matriz")
+    strategy: Strategy | None = Field(None, description="Matrix strategy")
     environment: str | Environment | None = Field(
-        None, description="Entorno de despliegue"
+        None, description="Deployment environment"
     )
-    env: dict[str, str] | None = Field(None, description="Variables de entorno del job")
-    defaults: dict[str, Any] | None = Field(
-        None, description="Configuraciones por defecto"
-    )
-    timeout_minutes: int | None = Field(None, description="Timeout en minutos")
-    continue_on_error: bool | None = Field(None, description="Continuar si hay error")
-    container: str | dict[str, Any] | None = Field(
-        None, description="Contenedor para el job"
-    )
-    services: dict[str, Any] | None = Field(None, description="Servicios del job")
-    outputs: dict[str, str] | None = Field(None, description="Outputs del job")
+    env: dict[str, str] | None = Field(None, description="Job environment variables")
+    defaults: dict[str, Any] | None = Field(None, description="Default settings")
+    timeout_minutes: int | None = Field(None, description="Timeout in minutes")
+    continue_on_error: bool | None = Field(None, description="Continue on error")
+    container: str | dict[str, Any] | None = Field(None, description="Job container")
+    services: dict[str, Any] | None = Field(None, description="Job services")
+    outputs: dict[str, str] | None = Field(None, description="Job outputs")
     permissions: dict[str, str] | Literal["read-all", "write-all"] | None = Field(
-        None, description="Permisos del job"
+        None, description="Job permissions"
     )
 
     def add_step(self, step: Step) -> "Job":
@@ -92,7 +94,7 @@ class Job(BaseModel):
             data["environment"] = data["environment"].model_dump()
 
         # Map if_condition to the workflow key.
-        if "if_condition" in data and data["if_condition"]:
+        if "if_condition" in data:
             data["if"] = data["if_condition"]
             del data["if_condition"]
 
@@ -101,9 +103,13 @@ class Job(BaseModel):
             data["runs-on"] = data["runs_on"]
             del data["runs_on"]
 
-        for field in ("timeout_minutes", "continue_on_error"):
+        for field in ("timeout_minutes", "continue_on_error", "cache_mode"):
             if field in data:
                 data[field.replace("_", "-")] = data.pop(field)
+        if isinstance(self.concurrency, Concurrency) and "concurrency" in data:
+            data["concurrency"] = self.concurrency.model_dump(
+                by_alias=True, exclude_none=True
+            )
         if self.strategy is not None and "strategy" in data:
             data["strategy"] = self.strategy.model_dump(**kwargs)
         return data
