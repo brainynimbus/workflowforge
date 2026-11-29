@@ -10,6 +10,8 @@
 
 [Jenkins Declarative Pipeline parity and typed directives reference](docs/jenkins-parity.md)
 
+[Azure Pipelines parity and typed configuration reference](docs/azure-devops-parity.md)
+
 ## 📊 Project Status
 
 [![License: AGPL-3.0][license-badge]][license-url]

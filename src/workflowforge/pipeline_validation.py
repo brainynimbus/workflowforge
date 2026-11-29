@@ -9,6 +9,7 @@ from typing import Any, Literal
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from .azure_validation import validate_azure
 from .codebuild_validation import validate_codebuild_extensions
 from .jenkins_validation import validate_jenkins
 from .pinning import capture_pinning_diagnostics
@@ -147,31 +148,6 @@ def _github(data: dict[str, Any], checks: _Checks) -> None:
         checks.error("DEPENDENCY_CYCLE", "jobs", " -> ".join(error.args[1]))
 
 
-def _azure(data: dict[str, Any], checks: _Checks) -> None:
-    jobs = data.get("jobs", [])
-    checks.nonempty(jobs, "jobs", "At least one job is required")
-    names: set[str] = set()
-    for index, job in enumerate(jobs):
-        path = f"jobs[{index}]"
-        checks.identifier(job["job"], r"[A-Za-z_][A-Za-z0-9_]*", f"{path}.job")
-        checks.unique(job["job"], names, f"{path}.job")
-        checks.nonempty(
-            job["pool"]["vmImage"], f"{path}.pool.vmImage", "VM image is required"
-        )
-        for name in (job.get("strategy") or {}).get("matrix", {}):
-            checks.identifier(
-                name, r"[A-Za-z][A-Za-z0-9_]{0,99}", f"{path}.strategy.matrix.{name}"
-            )
-        checks.nonempty(job["steps"], f"{path}.steps", "At least one step is required")
-        for step_index, step in enumerate(job["steps"]):
-            location = f"{path}.steps[{step_index}]"
-            for field in ("script", "task"):
-                if field in step:
-                    checks.nonempty(
-                        step[field], f"{location}.{field}", "Step value is required"
-                    )
-
-
 def _codebuild(data: dict[str, Any], checks: _Checks) -> None:
     for location, message in validate_codebuild_extensions(data):
         checks.error("CODEBUILD_SCHEMA", location, message)
@@ -242,7 +218,7 @@ def render_validated(
             else:
                 validators = {
                     "github": _github,
-                    "azure": _azure,
+                    "azure": validate_azure,
                     "codebuild": _codebuild,
                 }
                 validators[provider](data, checks)
