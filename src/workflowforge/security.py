@@ -504,30 +504,41 @@ def _codebuild(data: dict[str, Any], scan: _Scan) -> None:
 
 
 def _jenkins(data: dict[str, Any], scan: _Scan) -> None:
-    scan.variables(data.get("environment"), "environment")
-    for index, parameter in enumerate(data.get("parameters") or []):
-        if parameter.get("type") == "password":
-            scan.credential(
-                "password",
-                parameter.get("defaultValue"),
-                f"parameters[{index}].defaultValue",
-            )
-    for index, stage in enumerate(data.get("stages", [])):
-        path = f"stages[{index}]"
-        groups = (
-            [
-                (f"{path}.parallel.{name}", child["steps"])
-                for name, child in stage["parallel"].items()
-            ]
-            if stage.get("parallel")
-            else [(path, stage["steps"])]
+    def parameters(values: list[dict[str, Any]], path: str) -> None:
+        for index, parameter in enumerate(values):
+            if parameter.get("type") == "password":
+                scan.credential(
+                    "password",
+                    parameter.get("default_value", parameter.get("defaultValue")),
+                    f"{path}[{index}].defaultValue",
+                )
+
+    def directives(node: dict[str, Any], path: str) -> None:
+        prefix = f"{path}." if path else ""
+        scan.variables(node.get("environment"), f"{prefix}environment")
+        parameters(node.get("parameters") or [], f"{prefix}parameters")
+        parameters(
+            (node.get("input") or {}).get("parameters") or [],
+            f"{prefix}input.parameters",
         )
-        for location, steps in groups:
-            for step_index, step in enumerate(steps):
-                scan.command(step, f"{location}.steps[{step_index}]", "jenkins")
-    for condition, steps in (data.get("post") or {}).items():
-        for index, step in enumerate(steps):
-            scan.command(step, f"post.{condition}[{index}]", "jenkins")
+        agent = node.get("agent") or {}
+        for kind in ("docker", "dockerfile"):
+            config = agent.get(kind)
+            if isinstance(config, dict):
+                scan.options(config.get("args"), f"{prefix}agent.{kind}.args")
+        for index, step in enumerate(node.get("steps") or []):
+            scan.command(step, f"{prefix}steps[{index}]", "jenkins")
+        for condition, steps in (node.get("post") or {}).items():
+            for index, step in enumerate(steps):
+                scan.command(step, f"{prefix}post.{condition}[{index}]", "jenkins")
+        for index, child in enumerate(node.get("stages") or []):
+            directives(child, f"{prefix}stages[{index}]")
+        for name, child in (node.get("parallel") or {}).items():
+            directives(child, f"{prefix}parallel.{name}")
+        if node.get("matrix") is not None:
+            directives(node["matrix"], f"{prefix}matrix")
+
+    directives(data, "")
 
 
 def security_comments(

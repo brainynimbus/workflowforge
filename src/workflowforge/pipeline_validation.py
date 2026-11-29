@@ -10,6 +10,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 from .codebuild_validation import validate_codebuild_extensions
+from .jenkins_validation import validate_jenkins
 from .pinning import capture_pinning_diagnostics
 from .schema_validation import validate_github_actions_schema
 from .security import capture_security_diagnostics
@@ -200,60 +201,6 @@ def _codebuild(data: dict[str, Any], checks: _Checks) -> None:
         )
 
 
-def _jenkins(data: dict[str, Any], checks: _Checks) -> None:
-    agent = data["agent"]
-    if sum(bool(agent.get(key)) for key in ("any", "label", "docker")) > 1:
-        checks.error("AGENT_CONFLICT", "agent", "Choose one agent configuration")
-    stages = data["stages"]
-    checks.nonempty(stages, "stages", "At least one stage is required")
-    seen: set[str] = set()
-    for index, stage in enumerate(stages):
-        path = f"stages[{index}]"
-        checks.nonempty(stage["name"], f"{path}.name", "Stage name is required")
-        checks.unique(stage["name"], seen, f"{path}.name")
-        if stage.get("parallel"):
-            if stage.get("steps"):
-                checks.error("STAGE_CONFLICT", path, "Choose steps or parallel stages")
-            for name, child in stage["parallel"].items():
-                location = f"{path}.parallel.{name}"
-                checks.nonempty(name, location, "Parallel stage name is required")
-                if child.get("parallel") or child.get("when"):
-                    checks.error(
-                        "UNSUPPORTED_STAGE",
-                        location,
-                        "Nested parallel stages and parallel when conditions are not rendered",
-                    )
-                checks.nonempty(
-                    child["steps"], f"{location}.steps", "At least one step is required"
-                )
-                for step_index, step in enumerate(child["steps"]):
-                    checks.nonempty(
-                        step,
-                        f"{location}.steps[{step_index}]",
-                        "Step must not be empty",
-                    )
-        else:
-            checks.nonempty(
-                stage["steps"], f"{path}.steps", "At least one step is required"
-            )
-            for step_index, step in enumerate(stage["steps"]):
-                checks.nonempty(
-                    step, f"{path}.steps[{step_index}]", "Step must not be empty"
-                )
-    seen.clear()
-    for index, parameter in enumerate(data.get("parameters") or []):
-        location = f"parameters[{index}]"
-        for field in ("name", "type"):
-            value = parameter.get(field)
-            if not isinstance(value, str) or not value.strip():
-                checks.error(
-                    "REQUIRED", f"{location}.{field}", "Parameter field is required"
-                )
-        name = parameter.get("name")
-        if isinstance(name, str):
-            checks.unique(name, seen, f"{location}.name")
-
-
 def render_validated(
     provider: Provider,
     renderer: Callable[[], str],
@@ -264,7 +211,7 @@ def render_validated(
     checks = _Checks()
     # Jenkins validation needs the model because Jenkinsfile is not YAML.
     if provider == "jenkins":
-        _jenkins(model_data or {}, checks)
+        validate_jenkins(model_data or {}, checks)
     try:
         with (
             capture_pinning_diagnostics() as pinning,
