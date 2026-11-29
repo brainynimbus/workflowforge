@@ -330,9 +330,19 @@ def annotate_github_actions(workflow: dict[str, Any]) -> Any:
                     _annotate(job, field, messages)
         for name, service in (job.get("services") or {}).items():
             with collect_pinning_diagnostics() as messages:
-                check_image(service, f"{location}.services.{name}")
+                if service != "" and not (
+                    isinstance(service, dict) and service.get("image") == ""
+                ):
+                    check_image(service, f"{location}.services.{name}")
             if isinstance(service, dict) and "image" in service:
                 _annotate(service, "image", messages)
+                for field in ("command", "entrypoint"):
+                    if isinstance(service.get(field), str):
+                        with collect_pinning_diagnostics() as command_messages:
+                            check_shell_dependencies(
+                                service[field], f"{location}.services.{name}.{field}"
+                            )
+                        _annotate(service, field, command_messages)
             else:
                 _annotate(job["services"], name, messages)
         for index, step in enumerate(job.get("steps") or [], 1):

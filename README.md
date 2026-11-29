@@ -4,6 +4,8 @@
 
 **Official website:** [WorkflowForge](https://brainynimbus.github.io/workflowforge-website/)
 
+[GitHub Actions parity and typed execution reference](docs/github-actions-parity.md)
+
 ## 📊 Project Status
 
 [![License: AGPL-3.0][license-badge]][license-url]

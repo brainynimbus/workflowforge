@@ -12,6 +12,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from .documentation import generate_workflow_readme
+from .execution import Defaults, Env, EnvValue, TokenPermissions
 from .generated_header import generated_header
 from .job import Job
 from .pinning import annotate_github_actions
@@ -36,16 +37,16 @@ class Workflow(BaseModel):
     jobs: dict[str, Job | ReusableWorkflowJob] = Field(
         default_factory=dict, description="Workflow jobs"
     )
-    env: dict[str, str] | None = Field(
-        None, description="Workflow environment variables"
+    env: Env | None = Field(None, description="Workflow environment variables")
+    defaults: Defaults | dict[str, Any] | None = Field(
+        None, description="Default settings"
     )
-    defaults: dict[str, Any] | None = Field(None, description="Default settings")
     concurrency: str | Concurrency | dict[str, Any] | None = Field(
         None, description="Concurrency control"
     )
-    permissions: dict[str, str] | Literal["read-all", "write-all"] | None = Field(
-        None, description="Workflow permissions"
-    )
+    permissions: (
+        TokenPermissions | dict[str, str] | Literal["read-all", "write-all"] | None
+    ) = Field(None, description="Workflow permissions")
 
     @field_validator("jobs", mode="before")
     @classmethod
@@ -68,7 +69,7 @@ class Workflow(BaseModel):
         self.jobs[job_id] = job
         return self
 
-    def set_env(self, key: str, value: str) -> "Workflow":
+    def set_env(self, key: str, value: EnvValue) -> "Workflow":
         """Set a global environment variable."""
         if self.env is None:
             self.env = {}
@@ -90,10 +91,14 @@ class Workflow(BaseModel):
             workflow_dict["run-name"] = self.run_name
         if self.cache_mode is not None:
             workflow_dict["cache-mode"] = self.cache_mode
-        if self.env:
+        if self.env is not None:
             workflow_dict["env"] = self.env
-        if self.defaults:
-            workflow_dict["defaults"] = self.defaults
+        if self.defaults is not None:
+            workflow_dict["defaults"] = (
+                self.defaults.model_dump(by_alias=True, exclude_none=True)
+                if isinstance(self.defaults, Defaults)
+                else self.defaults
+            )
         if self.concurrency is not None:
             workflow_dict["concurrency"] = (
                 self.concurrency.model_dump(by_alias=True, exclude_none=True)
@@ -101,7 +106,11 @@ class Workflow(BaseModel):
                 else self.concurrency
             )
         if self.permissions is not None:
-            workflow_dict["permissions"] = self.permissions
+            workflow_dict["permissions"] = (
+                self.permissions.model_dump(by_alias=True, exclude_none=True)
+                if isinstance(self.permissions, TokenPermissions)
+                else self.permissions
+            )
 
         security = security_comments("github", workflow_dict)
         workflow_dict = annotate_github_actions(workflow_dict)

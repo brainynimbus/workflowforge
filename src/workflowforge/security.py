@@ -424,6 +424,11 @@ def _github(data: dict[str, Any], scan: _Scan) -> None:
                 scan.variables(
                     container.get("credentials"), f"{path}.{label}.credentials"
                 )
+                if label.startswith("services."):
+                    for field in ("command", "entrypoint"):
+                        scan.command(
+                            container.get(field), f"{path}.{label}.{field}", "github"
+                        )
         for index, step in enumerate(job.get("steps") or []):
             location = f"{path}.steps[{index}]"
             inputs = step.get("with") or {}

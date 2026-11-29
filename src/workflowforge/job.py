@@ -5,6 +5,16 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .environment import Environment
+from .execution import (
+    Defaults,
+    Env,
+    EnvValue,
+    JobContainer,
+    RunnerSelection,
+    RunnerSnapshot,
+    ServiceContainer,
+    TokenPermissions,
+)
 from .reusable_workflows import CacheMode, Concurrency
 from .step import Step
 from .strategy import Strategy
@@ -18,7 +28,10 @@ class Job(BaseModel):
     name: str | None = None
     concurrency: str | Concurrency | None = None
     cache_mode: CacheMode | None = Field(None, alias="cache-mode")
-    runs_on: str | list[str] = Field(..., description="Job runner")
+    runs_on: str | list[str] | RunnerSelection = Field(
+        ..., alias="runs-on", description="Job runner"
+    )
+    snapshot: str | RunnerSnapshot | None = None
     steps: list[Step] = Field(default_factory=list, description="Job steps")
     needs: str | list[str] | None = Field(None, description="Job dependencies")
     if_condition: str | None = Field(
@@ -28,23 +41,29 @@ class Job(BaseModel):
     environment: str | Environment | None = Field(
         None, description="Deployment environment"
     )
-    env: dict[str, str] | None = Field(None, description="Job environment variables")
-    defaults: dict[str, Any] | None = Field(None, description="Default settings")
+    env: Env | None = Field(None, description="Job environment variables")
+    defaults: Defaults | dict[str, Any] | None = Field(
+        None, description="Default settings"
+    )
     timeout_minutes: int | None = Field(None, description="Timeout in minutes")
     continue_on_error: bool | None = Field(None, description="Continue on error")
-    container: str | dict[str, Any] | None = Field(None, description="Job container")
-    services: dict[str, Any] | None = Field(None, description="Job services")
-    outputs: dict[str, str] | None = Field(None, description="Job outputs")
-    permissions: dict[str, str] | Literal["read-all", "write-all"] | None = Field(
-        None, description="Job permissions"
+    container: str | JobContainer | dict[str, Any] | None = Field(
+        None, description="Job container"
     )
+    services: dict[str, ServiceContainer | dict[str, Any] | str] | None = Field(
+        None, description="Job services"
+    )
+    outputs: dict[str, str] | None = Field(None, description="Job outputs")
+    permissions: (
+        TokenPermissions | dict[str, str] | Literal["read-all", "write-all"] | None
+    ) = Field(None, description="Job permissions")
 
     def add_step(self, step: Step) -> "Job":
         """Add a step to the job."""
         self.steps.append(step)
         return self
 
-    def set_env(self, key: str, value: str) -> "Job":
+    def set_env(self, key: str, value: EnvValue) -> "Job":
         """Set an environment variable."""
         if self.env is None:
             self.env = {}
@@ -76,13 +95,19 @@ class Job(BaseModel):
         self.outputs[key] = value
         return self
 
-    def set_permissions(self, permissions: dict[str, str]) -> "Job":
+    def set_permissions(
+        self,
+        permissions: (
+            TokenPermissions | dict[str, str] | Literal["read-all", "write-all"]
+        ),
+    ) -> "Job":
         """Set job permissions."""
         self.permissions = permissions
         return self
 
     def model_dump(self, **kwargs: Any) -> dict[str, Any]:
         """Serialize job to dictionary, converting steps correctly."""
+        kwargs.setdefault("by_alias", True)
         data = super().model_dump(**kwargs)
 
         # Serialize steps using to_dict().

@@ -13,12 +13,13 @@ from pydantic import (
     StrictStr,
 )
 
+from .execution import TokenPermissions
 from .strategy import Strategy
 from .triggers import Trigger
 
 InputType = Literal["boolean", "number", "string"]
 InputValue = StrictBool | StrictInt | StrictFloat | StrictStr
-Permissions = dict[str, str] | Literal["read-all", "write-all"]
+Permissions = TokenPermissions | dict[str, str] | Literal["read-all", "write-all"]
 CacheMode = Literal["read", "write", "write-only", "none"]
 
 _LOCAL_WORKFLOW = re.compile(r"(?:\./|\$/)\.github/workflows/[^/@\s]+\.ya?ml")

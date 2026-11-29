@@ -19,50 +19,50 @@ subfields are grouped by configuration capability, not counted independently
 to inflate coverage. The status below is an evolving inventory, not a claim
 of 90% parity or live GitHub certification.
 
-| Capability                                    | Status  | Evidence or remaining work                          |
-| --------------------------------------------- | ------- | --------------------------------------------------- |
-| Workflow name and run name                    | Covered | Workflow, reusable tests                            |
-| Push branch, tag and path filters             | Covered | Native filters, conflict and serialization tests    |
-| Pull request activity and filters             | Covered | PR, PR target and merge group; trigger tests        |
-| Schedule                                      | Covered | Multiple cron entries and timezone; trigger tests   |
-| Manual dispatch                               | Covered | DispatchInput and validation tests                  |
-| Release events                                | Covered | ReleaseTrigger, schema tests                        |
-| Other activity events                         | Partial | Typed ActivityTrigger; image_version filters remain |
-| Workflow run trigger                          | Covered | WorkflowRunTrigger; required names and filters      |
-| Reusable workflow declaration                 | Covered | WorkflowCallTrigger, reusable tests                 |
-| Reusable typed inputs                         | Covered | WorkflowCallInput, reusable tests                   |
-| Reusable secret declarations                  | Covered | WorkflowCallSecret, reusable tests                  |
-| Reusable outputs                              | Covered | WorkflowCallOutput, reusable tests                  |
-| Reusable workflow call                        | Covered | ReusableWorkflowJob, reusable tests                 |
-| Calling inputs and named or inherited secrets | Covered | ReusableWorkflowJob, reusable tests                 |
-| Job dependencies                              | Covered | Job, ReusableWorkflowJob, validation tests          |
-| Job display name                              | Covered | Job, ReusableWorkflowJob, reusable tests            |
-| Job conditions                                | Partial | Full expression validation outside this scope       |
-| Runner labels and groups                      | Partial | Group selection and mapping syntax                  |
-| Runner snapshots                              | Missing | Typed snapshot configuration                        |
-| Environments                                  | Partial | Native options and expressions                      |
-| Workflow and job concurrency                  | Covered | Concurrency, reusable tests                         |
-| Workflow and job cache access                 | Covered | Cache modes, SEC008, reusable tests                 |
-| Workflow and job permissions                  | Partial | Typed permission vocabulary                         |
-| Workflow and job environment                  | Partial | Scalar and expression variants                      |
-| Workflow and job defaults                     | Partial | Typed shell and working directory                   |
-| Job outputs                                   | Covered | Job.set_output, reusable tests                      |
-| Run and action steps                          | Partial | Rich factory arguments and expression variants      |
-| Step IDs and names                            | Covered | Step, provider tests                                |
-| Step conditions and environment               | Partial | Full expression variants                            |
-| Step and job timeouts                         | Partial | Limits and expression variants                      |
-| Step and job continue-on-error                | Partial | Expression support                                  |
-| Static and dynamic matrices                   | Covered | Matrix, Strategy, reusable tests                    |
-| Matrix include and exclude                    | Covered | Matrix, provider tests                              |
-| Matrix fail-fast and max-parallel             | Partial | Expression variants                                 |
-| Job containers                                | Partial | Typed native configuration                          |
-| Service containers                            | Partial | Typed command, entrypoint and options               |
-| Background, wait, cancel and parallel steps   | Missing | Typed execution controls                            |
-| Composite action metadata                     | Missing | Separate metadata artifact                          |
-| JavaScript and Docker action metadata         | Missing | Separate metadata artifacts                         |
-| Cross-workflow contract verification          | Missing | Resolve inputs, outputs, secrets and access caps    |
+| Capability                                    | Status  | Evidence or remaining work                                             |
+| --------------------------------------------- | ------- | ---------------------------------------------------------------------- |
+| Workflow name and run name                    | Covered | Workflow, reusable tests                                               |
+| Push branch, tag and path filters             | Covered | Native filters, conflict and serialization tests                       |
+| Pull request activity and filters             | Covered | PR, PR target and merge group; trigger tests                           |
+| Schedule                                      | Covered | Multiple cron entries and timezone; trigger tests                      |
+| Manual dispatch                               | Covered | DispatchInput and validation tests                                     |
+| Release events                                | Covered | ReleaseTrigger, schema tests                                           |
+| Other activity events                         | Partial | Typed ActivityTrigger; image_version filters remain                    |
+| Workflow run trigger                          | Covered | WorkflowRunTrigger; required names and filters                         |
+| Reusable workflow declaration                 | Covered | WorkflowCallTrigger, reusable tests                                    |
+| Reusable typed inputs                         | Covered | WorkflowCallInput, reusable tests                                      |
+| Reusable secret declarations                  | Covered | WorkflowCallSecret, reusable tests                                     |
+| Reusable outputs                              | Covered | WorkflowCallOutput, reusable tests                                     |
+| Reusable workflow call                        | Covered | ReusableWorkflowJob, reusable tests                                    |
+| Calling inputs and named or inherited secrets | Covered | ReusableWorkflowJob, reusable tests                                    |
+| Job dependencies                              | Covered | Job, ReusableWorkflowJob, validation tests                             |
+| Job display name                              | Covered | Job, ReusableWorkflowJob, reusable tests                               |
+| Job conditions                                | Partial | Full expression validation outside this scope                          |
+| Runner labels and groups                      | Covered | RunnerSelection; native strings, arrays and mapping; execution tests   |
+| Runner snapshots                              | Covered | RunnerSnapshot; image name, version and condition; execution tests     |
+| Environments                                  | Covered | Environment; name, URL and deployment expression; execution tests      |
+| Workflow and job concurrency                  | Covered | Concurrency, reusable tests                                            |
+| Workflow and job cache access                 | Covered | Cache modes, SEC008, reusable tests                                    |
+| Workflow and job permissions                  | Covered | TokenPermissions; granular scopes and empty mapping; execution tests   |
+| Workflow and job environment                  | Covered | Scalar values and context validation; execution tests                  |
+| Workflow and job defaults                     | Covered | Defaults, RunDefaults and expression validation; execution tests       |
+| Job outputs                                   | Covered | Job.set_output, reusable tests                                         |
+| Run and action steps                          | Partial | Rich factory arguments and expression variants                         |
+| Step IDs and names                            | Covered | Step, provider tests                                                   |
+| Step conditions and environment               | Partial | Full expression variants                                               |
+| Step and job timeouts                         | Partial | Limits and expression variants                                         |
+| Step and job continue-on-error                | Partial | Expression support                                                     |
+| Static and dynamic matrices                   | Covered | Matrix, Strategy, reusable tests                                       |
+| Matrix include and exclude                    | Covered | Matrix, provider tests                                                 |
+| Matrix fail-fast and max-parallel             | Partial | Expression variants                                                    |
+| Job containers                                | Covered | JobContainer; credentials, ports, volumes and options; execution tests |
+| Service containers                            | Covered | ServiceContainer; command, entrypoint and options; execution tests     |
+| Background, wait, cancel and parallel steps   | Missing | Typed execution controls                                               |
+| Composite action metadata                     | Missing | Separate metadata artifact                                             |
+| JavaScript and Docker action metadata         | Missing | Separate metadata artifacts                                            |
+| Cross-workflow contract verification          | Missing | Resolve inputs, outputs, secrets and access caps                       |
 
-The current inventory has 21 covered items out of 40 (52.5%). Partial and
+The current inventory has 29 covered items out of 40 (72.5%). Partial and
 missing items remain open. This is a conservative configuration inventory,
 not a percentage of every GitHub feature.
 
@@ -136,3 +136,24 @@ configurations are verified locally; event delivery on the GitHub service
 has not been certified for this increment. Default-branch-only events are
 not triggered by the feature branch smoke test. The remaining image_version
 name/version filter model is tracked as partial support.
+
+## Typed execution configuration
+
+Use RunnerSelection for runner groups and labels, RunnerSnapshot for custom
+image generation, TokenPermissions for granular token access, Defaults and
+RunDefaults for shell settings, and JobContainer and ServiceContainer for
+container configuration. RegistryCredentials accepts secret references.
+Existing native mapping forms remain supported. Scalar environment values
+preserve their native YAML types. Environment supports an optional deployment
+boolean or expression; custom deployment protection rules require a deployment.
+
+See the official [custom image reference](https://docs.github.com/en/actions/how-tos/manage-runners/larger-runners/use-custom-images)
+and [deployment reference](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments).
+The execution regression suite checks native field names, context allowlists,
+strict-save errors, literal credentials, privileged containers, image pinning
+and disabled services. The context checks are heuristic, not a complete
+expression parser. Container command analysis is advisory; Docker entrypoints
+and arguments are not necessarily interpreted by a shell. Runtime availability
+of runner groups, snapshot runners, registry images, deployment policies,
+and effective token access depends on the target repository and organization.
+No live snapshot or container provisioning was performed for this block.

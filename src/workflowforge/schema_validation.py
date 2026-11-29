@@ -4,6 +4,7 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
+from .execution_validation import validate_execution
 from .reusable_validation import (
     validate_cache_mode,
     validate_call_job,
@@ -71,6 +72,7 @@ GITHUB_ACTIONS_SCHEMA = {
         "runs-on",
         "secrets",
         "services",
+        "snapshot",
         "steps",
         "strategy",
         "timeout-minutes",
@@ -117,6 +119,7 @@ def validate_github_actions_schema(workflow_dict: dict[str, Any]) -> list[str]:
                 errors.append(f"Invalid trigger: {trigger}")
 
     errors.extend(validate_trigger_options(on_value))
+    errors.extend(validate_execution(workflow_dict, "$"))
     errors.extend(validate_cache_mode(workflow_dict, "$"))
     jobs = workflow_dict.get("jobs")
     if isinstance(on_value, dict) and "workflow_call" in on_value:
@@ -140,6 +143,7 @@ def validate_github_actions_schema(workflow_dict: dict[str, Any]) -> list[str]:
 
         path = f"jobs.{job_name}"
         errors.extend(validate_call_job(job_config, path))
+        errors.extend(validate_execution(job_config, path, job=True))
         if "concurrency" in job_config:
             errors.extend(
                 validate_concurrency(

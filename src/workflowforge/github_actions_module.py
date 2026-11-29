@@ -4,6 +4,17 @@ GitHub Actions module for WorkflowForge.
 Provides all GitHub Actions specific functionality in a single namespace.
 """
 
+from .environment import Environment, environment
+from .execution import (
+    Defaults,
+    JobContainer,
+    RegistryCredentials,
+    RunDefaults,
+    RunnerSelection,
+    RunnerSnapshot,
+    ServiceContainer,
+    TokenPermissions,
+)
 from .job import Job
 from .reusable_workflows import (
     call_workflow,
@@ -53,6 +64,16 @@ release_trigger = ReleaseTrigger
 __all__ = [
     "Workflow",
     "Job",
+    "Environment",
+    "environment",
+    "Defaults",
+    "RunDefaults",
+    "RunnerSelection",
+    "RunnerSnapshot",
+    "TokenPermissions",
+    "JobContainer",
+    "ServiceContainer",
+    "RegistryCredentials",
     "ReusableWorkflowJob",
     "WorkflowCallTrigger",
     "ActivityTrigger",
