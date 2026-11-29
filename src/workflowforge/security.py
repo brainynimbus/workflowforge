@@ -9,6 +9,7 @@ import shlex
 from typing import Any
 import warnings
 
+from .azure_structure import shell_entries, walk_nodes
 from .reusable_workflows import expression_contexts
 
 
@@ -448,24 +449,73 @@ def _github(data: dict[str, Any], scan: _Scan) -> None:
 
 
 def _azure(data: dict[str, Any], scan: _Scan) -> None:
-    scan.variables(data.get("variables"), "variables")
-    for index, job in enumerate(data.get("jobs", [])):
-        path = f"jobs[{index}]"
-        scan.variables(job.get("variables"), f"{path}.variables")
-        for name, values in (job.get("strategy") or {}).get("matrix", {}).items():
-            scan.variables(values, f"{path}.strategy.matrix.{name}")
-        for step_index, step in enumerate(job.get("steps", [])):
-            location = f"{path}.steps[{step_index}]"
-            scan.variables(step.get("inputs"), f"{location}.inputs")
-            scan.command(step.get("script"), f"{location}.script", "azure")
-            inputs = step.get("inputs") or {}
-            if str(step.get("task", "")).split("@")[0] in (
-                "Bash",
-                "PowerShell",
-                "CmdLine",
-            ):
-                for key in ("script", "inlineScript"):
-                    scan.command(inputs.get(key), f"{location}.inputs.{key}", "azure")
+    for path, node in walk_nodes(data):
+        prefix = f"{path}." if path else ""
+        variables = node.get("variables")
+        if isinstance(variables, list):
+            for index, variable in enumerate(variables):
+                if "name" in variable:
+                    scan.variables(
+                        {variable["name"]: variable.get("value")},
+                        f"{prefix}variables[{index}]",
+                    )
+                scan.variables(
+                    variable.get("parameters"), f"{prefix}variables[{index}].parameters"
+                )
+        else:
+            scan.variables(variables, f"{prefix}variables")
+        matrix = (node.get("strategy") or {}).get("matrix")
+        if isinstance(matrix, dict):
+            for name, values in matrix.items():
+                scan.variables(values, f"{prefix}strategy.matrix.{name}")
+        parameters = node.get("parameters")
+        for index, parameter in enumerate(
+            parameters if isinstance(parameters, list) else []
+        ):
+            if isinstance(parameter, dict):
+                name = parameter.get("name", "")
+                scan.credential(
+                    name,
+                    parameter.get("default"),
+                    f"{prefix}parameters[{index}].default",
+                )
+                for value_index, value in enumerate(parameter.get("values") or []):
+                    scan.credential(
+                        name,
+                        value,
+                        f"{prefix}parameters[{index}].values[{value_index}]",
+                    )
+        scan.variables(node.get("parameters"), f"{prefix}parameters")
+        scan.variables(
+            (node.get("extends") or {}).get("parameters"), f"{prefix}extends.parameters"
+        )
+        containers = {
+            "container": node.get("container"),
+            **{
+                f"services.{key}": value
+                for key, value in (node.get("services") or {}).items()
+            },
+        }
+        containers.update(
+            {
+                f"resources.containers[{index}]": config
+                for index, config in enumerate(
+                    (node.get("resources") or {}).get("containers") or []
+                )
+            }
+        )
+        for name, container in containers.items():
+            if isinstance(container, dict):
+                scan.options(container.get("options"), f"{prefix}{name}.options")
+                if container.get("mapDockerSocket") is True:
+                    scan.add("SEC005", f"{prefix}{name}.mapDockerSocket")
+                scan.variables(container.get("env"), f"{prefix}{name}.env")
+        for step_index, step in enumerate(node.get("steps") or []):
+            location = f"{prefix}steps[{step_index}]"
+            for key in ("inputs", "env", "parameters"):
+                scan.variables(step.get(key), f"{location}.{key}")
+            for field_path, mapping, key in shell_entries(step, location):
+                scan.command(mapping[key], field_path, "azure")
 
 
 def _codebuild(data: dict[str, Any], scan: _Scan) -> None:

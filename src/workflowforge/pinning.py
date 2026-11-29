@@ -10,6 +10,7 @@ import warnings
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
+from .azure_structure import container_entries, shell_entries, walk_nodes
 from .reusable_workflows import is_local_workflow_reference
 
 _COMMIT_SHA = re.compile(r"[0-9a-fA-F]{40}")
@@ -366,17 +367,32 @@ def annotate_github_actions(workflow: dict[str, Any]) -> Any:
 
 
 def annotate_azure_devops(pipeline: dict[str, Any]) -> Any:
-    """Annotate inline script fields without modifying their content."""
+    """Annotate image and script fields in all concrete pipeline scopes."""
     data = _commented(pipeline)
-    for job in data.get("jobs", []):
-        location = f"Azure DevOps jobs.{job.get('job', '?')}"
-        for index, step in enumerate(job.get("steps", []), 1):
-            if "script" in step:
+    aliases = {
+        container.get("container")
+        for container in (data.get("resources") or {}).get("containers") or []
+    }
+    for path, node in walk_nodes(data, job_names=True):
+        prefix = f"Azure DevOps {path}." if path else "Azure DevOps "
+        for location, mapping, key in container_entries(node, path):
+            reference = mapping[key]
+            if (
+                isinstance(reference, str)
+                and reference in aliases
+                and not location.endswith(".image")
+            ):
+                continue
+            with collect_pinning_diagnostics() as messages:
+                check_image(reference, f"Azure DevOps {location}")
+            _annotate(mapping, key, messages)
+        for index, step in enumerate(node.get("steps") or [], 1):
+            for location, mapping, key in shell_entries(
+                step, f"{prefix}steps[{index}]"
+            ):
                 with collect_pinning_diagnostics() as messages:
-                    check_shell_dependencies(
-                        step["script"], f"{location}.steps[{index}].script"
-                    )
-                _annotate(step, "script", messages)
+                    check_shell_dependencies(mapping[key], location)
+                _annotate(mapping, key, messages)
     return data
 
 
