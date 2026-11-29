@@ -11,6 +11,7 @@ from ruamel.yaml.error import YAMLError
 
 from .pinning import capture_pinning_diagnostics
 from .schema_validation import validate_github_actions_schema
+from .security import capture_security_diagnostics
 from .validation import ValidationError
 
 Severity = Literal["error", "warning"]
@@ -256,7 +257,10 @@ def render_validated(
     if provider == "jenkins":
         _jenkins(model_data or {}, checks)
     try:
-        with capture_pinning_diagnostics() as pinning:
+        with (
+            capture_pinning_diagnostics() as pinning,
+            capture_security_diagnostics() as security,
+        ):
             content = renderer()
     except (KeyError, ValueError, TypeError, YAMLError) as error:
         checks.error(
@@ -266,6 +270,10 @@ def render_validated(
     for location, message in dict.fromkeys(pinning):
         checks.items.append(
             Diagnostic("UNPINNED_REFERENCE", "warning", location, message)
+        )
+    for finding in security:
+        checks.items.append(
+            Diagnostic(finding.code, "warning", finding.location, finding.message)
         )
     if provider != "jenkins":
         try:

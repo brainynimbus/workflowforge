@@ -18,6 +18,7 @@ from ruamel.yaml import YAML
 
 from .pinning import annotate_azure_devops
 from .pipeline_validation import render_validated, ValidationResult
+from .security import security_comments
 
 logger = logging.getLogger(__name__)
 
@@ -173,6 +174,7 @@ class ADOPipeline(BaseModel):
             data["variables"] = self.variables
         data["jobs"] = [j.to_dict() for j in self.jobs]
 
+        security = security_comments("azure", data)
         data = annotate_azure_devops(data)
 
         yaml = YAML()
@@ -184,7 +186,9 @@ class ADOPipeline(BaseModel):
         stream = StringIO()
         yaml.dump(data, stream)
         content = stream.getvalue()
-        return f"# Do not modify - Generated with WorkflowForge\n{content}"
+        return "\n".join(
+            ["# Do not modify - Generated with WorkflowForge", *security, content]
+        )
 
     def _render_validated(self) -> tuple[str, ValidationResult]:
         return render_validated("azure", self.to_yaml)

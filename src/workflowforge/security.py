@@ -1,0 +1,330 @@
+"""Conservative offline checks for insecure pipeline configuration."""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+import re
+import shlex
+from typing import Any
+import warnings
+
+
+class SecurityWarning(UserWarning):
+    """An advisory finding from the preventive security checks."""
+
+
+@dataclass(frozen=True)
+class SecurityFinding:
+    code: str
+    location: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.code} {self.location}: {self.message}"
+
+
+_captured: ContextVar[list[SecurityFinding] | None] = ContextVar(
+    "captured_security_diagnostics", default=None
+)
+
+_MESSAGES = {
+    "SEC001": "Broad write permissions; grant only the permissions required.",
+    "SEC002": "pull_request_target checks out potentially untrusted pull request code.",
+    "SEC003": "Untrusted input is interpolated into executable code; pass it as data instead.",
+    "SEC004": "Possible literal credential; use a secret or credential reference.",
+    "SEC005": "Privileged container execution; use the least privileges required.",
+    "SEC006": "Remote content is piped directly into a shell; verify it before execution.",
+    "SEC007": "TLS certificate verification appears disabled; verify peer certificates.",
+}
+
+_SECRET_KEY = re.compile(
+    r"(?:^|[_-])(?:password|passwd|pwd|token|secret|api[_-]?key|"
+    r"access[_-]?key|private[_-]?key|client[_-]?secret)(?:$|[_-])",
+    re.IGNORECASE,
+)
+_REFERENCE = re.compile(
+    r"""(?:\$\{\{[^\n]+\}\}|\$\([A-Za-z_][\w.]*\)|"""
+    r"""\$\{[A-Za-z_][\w.]*\}|\$[A-Za-z_][\w]*|"""
+    r"""credentials\(['"][^'"]+['"]\))"""
+)
+_GITHUB_INPUT = re.compile(
+    r"\$\{\{\s*(?:github\.head_ref\b|github\.event\.(?:"
+    r"(?:pull_request|issue|comment|review|review_comment)\."
+    r"(?:title|body|head\.(?:ref|label)|user\.login)|"
+    r"(?:head_commit|commits\[\d+\])\.message)|"
+    r"(?:inputs|github\.event\.inputs)\.[\w-]+)[^}]*\}\}"
+)
+_AZURE_INPUT = re.compile(
+    r"\$\((?:System\.PullRequest\.(?:SourceBranch|SourceRepositoryURI)|"
+    r"Build\.(?:SourceBranchName|SourceVersionMessage|SourceBranch))\)|"
+    r"\$\{\{\s*parameters\.[\w-]+[^}]*\}\}",
+    re.IGNORECASE,
+)
+_JENKINS_INPUT = re.compile(
+    r"\$(?:\{\s*)?(?:params\.[\w]+|env\.(?:CHANGE_BRANCH|CHANGE_TITLE|BRANCH_NAME))"
+)
+_JENKINS_SH = re.compile(
+    r"""^\s*sh\s*\(?\s*(?:script\s*:\s*)?(['"])(.*)\1\s*\)?\s*$""", re.DOTALL
+)
+_JENKINS_DOCKER = re.compile(r"""\.inside\(\s*(['"])(.*?)\1""", re.DOTALL)
+_ASSIGNMENT = re.compile(r"^([A-Za-z_][\w]*)=(.*)$", re.DOTALL)
+_PRIVILEGED = {"--privileged", "--privileged=true"}
+_TLS_ENV = {
+    "GIT_SSL_NO_VERIFY": {"1", "true", "yes", "on"},
+    "NODE_TLS_REJECT_UNAUTHORIZED": {"0"},
+    "PYTHONHTTPSVERIFY": {"0"},
+}
+_SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+_DOWNLOADERS = {"curl", "wget"}
+
+
+@contextmanager
+def capture_security_diagnostics() -> Iterator[list[SecurityFinding]]:
+    """Collect findings without emitting Python warnings."""
+    findings: list[SecurityFinding] = []
+    marker = _captured.set(findings)
+    try:
+        yield findings
+    finally:
+        _captured.reset(marker)
+
+
+class _Scan:
+    def __init__(self) -> None:
+        self.findings: list[SecurityFinding] = []
+
+    def add(self, code: str, location: str) -> None:
+        safe = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in location)
+        self.findings.append(SecurityFinding(code, safe, _MESSAGES[code]))
+
+    def credential(self, key: str, value: Any, location: str) -> None:
+        # Include common camelCase credential input names.
+        normalized = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
+        if not _SECRET_KEY.search(normalized):
+            return
+        if re.search(
+            r"(?:^|[_-])(?:id|name|ref|reference|file|path|type)(?:$|[_-])",
+            normalized,
+            re.I,
+        ):
+            return
+        if (
+            isinstance(value, str)
+            and value.strip()
+            and not _REFERENCE.fullmatch(value.strip())
+        ):
+            self.add("SEC004", location)
+
+    def variables(self, values: Any, location: str) -> None:
+        if not isinstance(values, dict):
+            return
+        for key, value in values.items():
+            if not isinstance(key, str):
+                continue
+            self.credential(key, value, f"{location}.{key}")
+            if str(value).lower() in _TLS_ENV.get(key, set()):
+                self.add("SEC007", f"{location}.{key}")
+
+    def options(self, value: Any, location: str) -> None:
+        if isinstance(value, str) and _PRIVILEGED.intersection(value.split()):
+            self.add("SEC005", location)
+
+    def permissions(self, value: Any, location: str) -> None:
+        if value == "write-all" or (
+            isinstance(value, dict)
+            and sum(v == "write" for k, v in value.items() if k != "id-token") >= 3
+        ):
+            self.add("SEC001", location)
+
+    def command(self, script: Any, location: str, provider: str) -> None:
+        if not isinstance(script, str):
+            return
+        if provider == "github" and _GITHUB_INPUT.search(script):
+            self.add("SEC003", location)
+        if provider == "azure" and _AZURE_INPUT.search(script):
+            self.add("SEC003", location)
+        if provider == "jenkins":
+            match = _JENKINS_SH.fullmatch(script)
+            if match:
+                if match[1] == '"' and _JENKINS_INPUT.search(match[2]):
+                    self.add("SEC003", location)
+                script = match[2]
+            for docker in _JENKINS_DOCKER.finditer(script):
+                self.options(docker[2], location)
+        # Split simple shell statements without evaluating them. Quoted pipes remain data.
+        for line in script.replace("\\\n", " ").splitlines():
+            try:
+                lexer = shlex.shlex(line, posix=True, punctuation_chars="|&;")
+                lexer.whitespace_split = True
+                parts = list(lexer)
+            except ValueError:
+                continue
+            previous = ""
+            segment: list[str] = []
+            for part in [*parts, ";"]:
+                if part in ("|", "||", "&&", ";", "&"):
+                    command = self._shell_segment(segment, location)
+                    if previous in _DOWNLOADERS and command in _SHELLS:
+                        self.add("SEC006", location)
+                    previous = command if part == "|" else ""
+                    segment = []
+                else:
+                    segment.append(part)
+
+    def _shell_segment(self, parts: list[str], location: str) -> str:
+        while parts:
+            match = _ASSIGNMENT.fullmatch(parts[0])
+            if not match:
+                break
+            self.variables({match[1]: match[2]}, location)
+            parts.pop(0)
+        if not parts:
+            return ""
+        if parts[0] in ("sudo", "command", "env"):
+            return self._shell_segment(parts[1:], location)
+        name = parts[0].rsplit("/", 1)[-1]
+        args = parts[1:]
+        if name == "export":
+            for value in args:
+                match = _ASSIGNMENT.fullmatch(value)
+                if match:
+                    self.variables({match[1]: match[2]}, location)
+        if name in ("docker", "podman") and args and args[0] in ("run", "create"):
+            if _PRIVILEGED.intersection(args):
+                self.add("SEC005", location)
+        if name == "curl" and (
+            "--insecure" in args
+            or any(re.fullmatch(r"-[a-zA-Z]*k[a-zA-Z]*", arg) for arg in args)
+        ):
+            self.add("SEC007", location)
+        if name == "wget" and "--no-check-certificate" in args:
+            self.add("SEC007", location)
+        if name == "git" and (
+            "http.sslverify=false" in [arg.lower() for arg in args]
+            or ("http.sslverify" in [arg.lower() for arg in args] and "false" in args)
+        ):
+            self.add("SEC007", location)
+        return name
+
+
+def _github(data: dict[str, Any], scan: _Scan) -> None:
+    scan.permissions(data.get("permissions"), "permissions")
+    scan.variables(data.get("env"), "env")
+    events = data.get("on") or []
+    target = events == "pull_request_target" or (
+        isinstance(events, (dict, list)) and "pull_request_target" in events
+    )
+    for name, job in data.get("jobs", {}).items():
+        path = f"jobs.{name}"
+        scan.permissions(job.get("permissions"), f"{path}.permissions")
+        scan.variables(job.get("env"), f"{path}.env")
+        containers = {
+            "container": job.get("container"),
+            **{
+                f"services.{key}": value
+                for key, value in (job.get("services") or {}).items()
+            },
+        }
+        for label, container in containers.items():
+            if isinstance(container, dict):
+                scan.options(container.get("options"), f"{path}.{label}.options")
+                scan.variables(container.get("env"), f"{path}.{label}.env")
+                scan.variables(
+                    container.get("credentials"), f"{path}.{label}.credentials"
+                )
+        for index, step in enumerate(job.get("steps") or []):
+            location = f"{path}.steps[{index}]"
+            inputs = step.get("with") or {}
+            scan.variables(inputs, f"{location}.with")
+            scan.variables(step.get("env"), f"{location}.env")
+            scan.command(step.get("run"), f"{location}.run", "github")
+            if target and str(step.get("uses", "")).split("@")[0] == "actions/checkout":
+                if any(
+                    isinstance(inputs.get(key), str)
+                    and (
+                        "github.event.pull_request.head" in inputs[key]
+                        or "github.head_ref" in inputs[key]
+                    )
+                    for key in ("ref", "repository")
+                ):
+                    scan.add("SEC002", f"{location}.with")
+
+
+def _azure(data: dict[str, Any], scan: _Scan) -> None:
+    scan.variables(data.get("variables"), "variables")
+    for index, job in enumerate(data.get("jobs", [])):
+        path = f"jobs[{index}]"
+        scan.variables(job.get("variables"), f"{path}.variables")
+        for name, values in (job.get("strategy") or {}).get("matrix", {}).items():
+            scan.variables(values, f"{path}.strategy.matrix.{name}")
+        for step_index, step in enumerate(job.get("steps", [])):
+            location = f"{path}.steps[{step_index}]"
+            scan.variables(step.get("inputs"), f"{location}.inputs")
+            scan.command(step.get("script"), f"{location}.script", "azure")
+            inputs = step.get("inputs") or {}
+            if str(step.get("task", "")).split("@")[0] in (
+                "Bash",
+                "PowerShell",
+                "CmdLine",
+            ):
+                for key in ("script", "inlineScript"):
+                    scan.command(inputs.get(key), f"{location}.inputs.{key}", "azure")
+
+
+def _codebuild(data: dict[str, Any], scan: _Scan) -> None:
+    scan.variables((data.get("env") or {}).get("variables"), "env.variables")
+    for phase, config in data.get("phases", {}).items():
+        for field in ("commands", "finally"):
+            for index, command in enumerate(config.get(field, [])):
+                scan.command(command, f"phases.{phase}.{field}[{index}]", "codebuild")
+
+
+def _jenkins(data: dict[str, Any], scan: _Scan) -> None:
+    scan.variables(data.get("environment"), "environment")
+    for index, parameter in enumerate(data.get("parameters") or []):
+        if parameter.get("type") == "password":
+            scan.credential(
+                "password",
+                parameter.get("defaultValue"),
+                f"parameters[{index}].defaultValue",
+            )
+    for index, stage in enumerate(data.get("stages", [])):
+        path = f"stages[{index}]"
+        groups = (
+            [
+                (f"{path}.parallel.{name}", child["steps"])
+                for name, child in stage["parallel"].items()
+            ]
+            if stage.get("parallel")
+            else [(path, stage["steps"])]
+        )
+        for location, steps in groups:
+            for step_index, step in enumerate(steps):
+                scan.command(step, f"{location}.steps[{step_index}]", "jenkins")
+    for condition, steps in (data.get("post") or {}).items():
+        for index, step in enumerate(steps):
+            scan.command(step, f"post.{condition}[{index}]", "jenkins")
+
+
+def security_comments(
+    provider: str, data: dict[str, Any], prefix: str = "#"
+) -> list[str]:
+    """Scan once and return safe header comments with precise field locations."""
+    scan = _Scan()
+    scanners = {
+        "github": _github,
+        "azure": _azure,
+        "codebuild": _codebuild,
+        "jenkins": _jenkins,
+    }
+    scanners[provider](data, scan)
+    captured = _captured.get()
+    comments = []
+    for finding in dict.fromkeys(scan.findings):
+        if captured is None:
+            warnings.warn(str(finding), SecurityWarning, stacklevel=3)
+        else:
+            captured.append(finding)
+        comments.append(f"{prefix} WARNING (WorkflowForge security): {finding}")
+    return comments

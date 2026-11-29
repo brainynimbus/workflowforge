@@ -13,6 +13,7 @@ from . import github_actions_module as github_actions
 from . import jenkins as jenkins_platform
 from .pinning import PinningWarning
 from .pipeline_validation import Diagnostic, ValidationResult
+from .security import SecurityWarning
 from .validation import ValidationError
 
 
@@ -44,4 +45,5 @@ __all__ = [
     "Diagnostic",
     "ValidationResult",
     "ValidationError",
+    "SecurityWarning",
 ]

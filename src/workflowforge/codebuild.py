@@ -11,6 +11,7 @@ from ruamel.yaml import YAML
 from .documentation import generate_workflow_readme
 from .pinning import annotate_codebuild
 from .pipeline_validation import render_validated, ValidationResult
+from .security import security_comments
 from .visualization import visualizer
 
 logger = logging.getLogger(__name__)
@@ -259,6 +260,7 @@ class BuildSpec(BaseModel):
         if self.reports:
             data["reports"] = self.reports
 
+        security = security_comments("codebuild", data)
         data = annotate_codebuild(data)
 
         yaml = YAML()
@@ -271,7 +273,9 @@ class BuildSpec(BaseModel):
         yaml.dump(data, stream)
         yaml_content = stream.getvalue()
 
-        return f"# Do not modify - Generated with WorkflowForge\n{yaml_content}"
+        return "\n".join(
+            ["# Do not modify - Generated with WorkflowForge", *security, yaml_content]
+        )
 
     def generate_readme(self) -> str:
         """Generate deterministic README documentation."""

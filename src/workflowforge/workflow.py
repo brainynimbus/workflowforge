@@ -5,7 +5,7 @@ import logging
 import os
 from pathlib import Path
 import shutil
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
@@ -14,6 +14,7 @@ from .documentation import generate_workflow_readme
 from .job import Job
 from .pinning import annotate_github_actions
 from .pipeline_validation import render_validated, ValidationResult
+from .security import security_comments
 from .triggers import Trigger
 from .visualization import visualizer
 
@@ -25,7 +26,7 @@ class Workflow(BaseModel):
 
     name: str = Field(..., description="Nombre del workflow")
     on: dict[str, Any] | Trigger | list[Trigger] = Field(
-        ..., description="Eventos que disparan el workflow"
+        ..., description="Eventos que disparan el workflow", union_mode="left_to_right"
     )
     jobs: dict[str, Job] = Field(default_factory=dict, description="Jobs del workflow")
     env: dict[str, str] | None = Field(
@@ -37,7 +38,7 @@ class Workflow(BaseModel):
     concurrency: str | dict[str, Any] | None = Field(
         None, description="Control de concurrencia"
     )
-    permissions: dict[str, str] | None = Field(
+    permissions: dict[str, str] | Literal["read-all", "write-all"] | None = Field(
         None, description="Permisos del workflow"
     )
 
@@ -73,6 +74,7 @@ class Workflow(BaseModel):
         if self.permissions:
             workflow_dict["permissions"] = self.permissions
 
+        security = security_comments("github", workflow_dict)
         workflow_dict = annotate_github_actions(workflow_dict)
 
         yaml = YAML()
@@ -85,7 +87,9 @@ class Workflow(BaseModel):
         yaml.dump(workflow_dict, stream)
         yaml_content = stream.getvalue()
 
-        return f"# Do not modify - Generated with WorkflowForge\n{yaml_content}"
+        return "\n".join(
+            ["# Do not modify - Generated with WorkflowForge", *security, yaml_content]
+        )
 
     def generate_readme(self) -> str:
         """Generate deterministic README documentation."""
