@@ -53,8 +53,8 @@ _RUNTIME_REFERENCE = re.compile(
 )
 # Preserve raw word spelling alongside the decoded shell argument.
 _SHELL_WORD = re.compile(
-    r"""(?P<space>[^\S\n]+)|(?P<comment>\#.*)|(?P<heredoc><<-?(?!<))|(?P<redirect><<<|<)|(?P<operator>[|&;]+|\n)|"""
-    r"""(?P<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|"""
+    r"""(?P<continuation>\\\n)|(?P<space>[^\S\n]+)|(?P<comment>\#.*)|(?P<heredoc><<-?(?!<))|(?P<redirect><<<|<)|(?P<operator>[|&;]+|\n)|"""
+    r"""(?P<word>(?:\$?\(\((?:[^()]|\([^()]*\))*\)\)|\$\{\{[^\n]*?\}\}|'[^']*'|"(?:\\.|[^"\\])*"|\\.|"""
     r"""\$\([^()\n]*\)|[^\s'"\\|&;<])+ )""",
     re.VERBOSE,
 )
@@ -116,6 +116,31 @@ def capture_security_diagnostics() -> Iterator[list[SecurityFinding]]:
         yield findings
     finally:
         _captured.reset(marker)
+
+
+def _reads_shell_stdin(parts: list[tuple[str, str]]) -> bool:
+    words = [part[0] for part in parts]
+    while words and (
+        _ASSIGNMENT.fullmatch(words[0]) or words[0] in ("env", "sudo", "command")
+    ):
+        words.pop(0)
+    if not words or words.pop(0).rsplit("/", 1)[-1] not in _SHELLS:
+        return False
+    stdin = False
+    while words:
+        arg = words.pop(0)
+        if arg == "--":
+            break
+        if not arg.startswith("-") or arg == "-":
+            return stdin
+        if arg in ("-o", "+o", "-O", "+O", "--rcfile", "--init-file"):
+            if words:
+                words.pop(0)
+        elif not arg.startswith("--"):
+            if "c" in arg[1:]:
+                return False
+            stdin = stdin or "s" in arg[1:]
+    return stdin or not words
 
 
 class _Scan:
@@ -196,12 +221,13 @@ class _Scan:
             for docker in _JENKINS_DOCKER.finditer(script):
                 self.options(docker[2], location)
         # Split simple shell statements without evaluating them. Quoted pipes remain data.
-        script = script.replace("\\\n", " ")
         previous = ""
         segment: list[tuple[str, str]] = []
         position = 0
-        heredocs: list[tuple[str, bool]] = []
+        heredocs: list[tuple[str, bool, bool, bool]] = []
+        pending: list[tuple[str, bool, bool]] = []
         delimiter: bool | None = None
+        piped_heredocs: list[int] = []
         while position < len(script):
             match = _SHELL_WORD.match(script, position)
             if match is None:
@@ -214,23 +240,52 @@ class _Scan:
                 continue
             if match.lastgroup == "operator":
                 operator = match.group()
-                command = self._shell_segment(segment, location)
+                reads_script = _reads_shell_stdin(segment)
+                command = self._shell_segment(segment, location, provider)
+                if reads_script:
+                    for index in piped_heredocs:
+                        end, tabs, quoted, _ = heredocs[index]
+                        heredocs[index] = (end, tabs, quoted, True)
+                start = len(heredocs)
+                heredocs.extend(
+                    (end, tabs, quoted, reads_script) for end, tabs, quoted in pending
+                )
+                piped_heredocs = (
+                    list(range(start, len(heredocs)))
+                    if operator == "|" and command == "cat"
+                    else []
+                )
+                pending.clear()
                 if previous in _DOWNLOADERS and command in _SHELLS:
                     self.add("SEC006", location)
                 previous = command if operator == "|" else ""
                 segment = []
                 if operator == "\n" and heredocs:
-                    for end, strip_tabs in heredocs:
+                    for end, strip_tabs, quoted, executable in heredocs:
+                        body: list[str] = []
+                        logical = ""
                         while position < len(script):
                             line_end = script.find("\n", position)
                             if line_end < 0:
                                 line_end = len(script)
                             line = script[position:line_end]
                             position = min(line_end + 1, len(script))
-                            if (line.lstrip("\t") if strip_tabs else line) == end:
+                            line = line.lstrip("\t") if strip_tabs else line
+                            logical += line
+                            if (
+                                not quoted
+                                and (len(logical) - len(logical.rstrip(chr(92)))) % 2
+                            ):
+                                logical = logical[:-1]
+                                continue
+                            if logical == end:
                                 break
+                            body.append(logical)
+                            logical = ""
                         else:
                             return
+                        if executable:
+                            self.command("\n".join(body), location, provider)
                     heredocs.clear()
             elif match.lastgroup == "word":
                 raw = match.group()
@@ -239,15 +294,17 @@ class _Scan:
                 except ValueError:
                     return
                 if delimiter is not None:
-                    heredocs.append((decoded, delimiter))
+                    pending.append((decoded, delimiter, raw != decoded))
                     delimiter = None
                 else:
                     segment.append((decoded, raw))
-        command = self._shell_segment(segment, location)
+        command = self._shell_segment(segment, location, provider)
         if previous in _DOWNLOADERS and command in _SHELLS:
             self.add("SEC006", location)
 
-    def _shell_segment(self, parts: list[tuple[str, str]], location: str) -> str:
+    def _shell_segment(
+        self, parts: list[tuple[str, str]], location: str, provider: str
+    ) -> str:
         def assignment(part: tuple[str, str]) -> bool:
             match = _ASSIGNMENT.fullmatch(part[0])
             if match is None:
@@ -255,7 +312,11 @@ class _Scan:
             self.variables(
                 {match[1]: match[2]},
                 location,
-                runtime_assignment=_has_runtime_reference(part[1]),
+                runtime_assignment=_has_runtime_reference(part[1])
+                or (
+                    provider in ("github", "azure")
+                    and re.search(r"\$\{\{[^\n]+?\}\}", part[1]) is not None
+                ),
             )
             return True
 
@@ -264,7 +325,7 @@ class _Scan:
         if not parts:
             return ""
         if parts[0][0] in ("sudo", "command", "env"):
-            return self._shell_segment(parts[1:], location)
+            return self._shell_segment(parts[1:], location, provider)
         name = parts[0][0].rsplit("/", 1)[-1]
         args = [part[0] for part in parts[1:]]
         if name == "export":
