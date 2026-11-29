@@ -49,28 +49,38 @@ def _local_imports(folder: Path) -> Iterator[None]:
         if entry.is_dir() or entry.suffix == ".py"
     } - {"workflowforge"}
 
-    def from_source(module: ModuleType | None) -> bool:
+    def from_source(name: str, module: ModuleType | None) -> bool:
         if module is None:
             return False
+        root = name.partition(".")[0]
+        if root not in local_names:
+            return False
+
+        def within_import_root(location: str) -> bool:
+            path = Path(location).resolve()
+            if not path.is_relative_to(folder):
+                return False
+            relative = path.relative_to(folder)
+            return bool(relative.parts) and (
+                relative.parts[0] == root or relative.parts[0] == f"{root}.py"
+            )
+
         spec = getattr(module, "__spec__", None)
         origin = getattr(spec, "origin", None) or getattr(module, "__file__", None)
         if origin and origin not in ("built-in", "frozen"):
-            return Path(origin).resolve().is_relative_to(folder)
+            return within_import_root(origin)
         locations = getattr(spec, "submodule_search_locations", None)
         return (
             locations is not None
             and bool(locations)
-            and all(
-                Path(location).resolve().is_relative_to(folder)
-                for location in locations
-            )
+            and all(within_import_root(location) for location in locations)
         )
 
     def shadows_local(name: str) -> bool:
         root = name.partition(".")[0]
         return root in local_names and (
             root not in sys.stdlib_module_names
-            or from_source(original_modules.get(root))
+            or from_source(root, original_modules.get(root))
         )
 
     displaced = {
@@ -86,7 +96,7 @@ def _local_imports(folder: Path) -> Iterator[None]:
         for name, module in tuple(sys.modules.items()):
             if name in displaced or (
                 name.partition(".")[0] != "workflowforge"
-                and from_source(module)
+                and from_source(name, module)
                 and original_modules.get(name) is not module
             ):
                 del sys.modules[name]

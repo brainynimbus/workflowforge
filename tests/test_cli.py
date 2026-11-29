@@ -241,3 +241,26 @@ assert statistics is original
         [sys.executable, "-c", code, str(source)], capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_preserve_dependency_in_nested_environment(tmp_path):
+    site = tmp_path / ".venv" / "site-packages"
+    site.mkdir(parents=True)
+    (site / "_installed_dependency.py").write_text("class Marker: pass\n")
+    source = tmp_path / "ci.py"
+    source.write_text("import _installed_dependency\n" + GITHUB)
+    code = """
+import sys
+from workflowforge.cli import main
+sys.path.append(sys.argv[2])
+assert main(["compile", sys.argv[1]]) == 0
+original = sys.modules["_installed_dependency"]
+import _installed_dependency
+assert _installed_dependency is original
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(source), str(site)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
