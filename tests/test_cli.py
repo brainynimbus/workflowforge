@@ -202,3 +202,22 @@ def test_local_imports_restore_cached_modules_on_failure(tmp_path, monkeypatch):
     assert main(["compile", str(source)]) == 1
     assert sys.modules["_cached_helper"] is original
     assert sys.path == original_path
+
+
+def test_recursive_compile_cleans_new_stdlib_named_helpers(tmp_path, monkeypatch):
+    name = "antigravity"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    for label in ("first", "second"):
+        folder = tmp_path / label
+        folder.mkdir()
+        (folder / f"_{name}.py").write_text(
+            GITHUB.replace('name="CI"', f'name="{label}"')
+        )
+        (folder / f"{name}.py").write_text(f"from _{name} import build_pipeline\n")
+        (folder / "ci.py").write_text(f"from {name} import build_pipeline\n")
+    # Explicitly compile each source so the non-private helper is not discovered.
+    for label in ("first", "second"):
+        folder = tmp_path / label
+        assert main(["compile", str(folder / "ci.py")]) == 0
+        assert yaml.safe_load((folder / "ci.yml").read_text())["name"] == label
+        assert name not in sys.modules
