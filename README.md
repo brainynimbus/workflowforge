@@ -14,6 +14,7 @@
 [![Ruff][ruff-badge]][ruff-url]
 [![Security][security-badge]][security-url]
 [![Maintained by Brainy Nimbus][maintained-badge]][maintained-url]
+[![Buy Me a Coffee][coffee-badge]][coffee-url]
 
 A robust and flexible library for creating GitHub Actions workflows, Azure DevOps pipelines, Jenkins pipelines, and AWS CodeBuild BuildSpecs programmatically in Python.
 
@@ -600,6 +601,8 @@ python_ci_template(python_versions=versions)
 python_ci_template_azure(python_versions=versions)
 ```
 
+[coffee-badge]: https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black
+[coffee-url]: https://buymeacoffee.com/kenkogeek
 [license-badge]: https://img.shields.io/badge/License-AGPL--3.0-blue.svg
 [license-url]: https://www.gnu.org/licenses/agpl-3.0.html
 [maintained-badge]: https://img.shields.io/badge/maintained%20by-Brainy%20Nimbus-8A2BE2?style=flat
