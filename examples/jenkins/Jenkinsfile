@@ -1,4 +1,16 @@
-// Do not modify - Generated with WorkflowForge
+//     __________________________
+//  __/                          |
+//  \                            |
+//   \_________          ________/
+//             \        /
+//              |      |
+//             /        \
+//         ___/          \___
+//        |__________________|
+//
+// WorkflowForge | Pipeline as Code
+// Automatically generated. Do not edit manually.
+// https://github.com/brainynimbus/workflowforge
 
 pipeline {
     agent {

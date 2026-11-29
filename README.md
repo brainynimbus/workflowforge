@@ -85,6 +85,10 @@ workflowforge compile pipelines/
 workflowforge compile pipelines/ --recursive --output-dir generated/
 ```
 
+Generated pipelines begin with the WorkflowForge ASCII anvil and an English
+provenance comment. Edit the Python source and recompile instead of editing
+the generated YAML or Jenkinsfile manually.
+
 Outputs default to the source directory. With `--output-dir`, relative
 subdirectories are preserved. GitHub Actions and Azure DevOps use the source
 filename with a `.yml` extension; Jenkins uses `Jenkinsfile` and CodeBuild uses

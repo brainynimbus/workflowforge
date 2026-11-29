@@ -16,6 +16,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
+from .generated_header import generated_header
 from .pinning import annotate_azure_devops
 from .pipeline_validation import render_validated, ValidationResult
 from .security import security_comments
@@ -186,9 +187,7 @@ class ADOPipeline(BaseModel):
         stream = StringIO()
         yaml.dump(data, stream)
         content = stream.getvalue()
-        return "\n".join(
-            ["# Do not modify - Generated with WorkflowForge", *security, content]
-        )
+        return "\n".join([*generated_header(), *security, content])
 
     def _render_validated(self) -> tuple[str, ValidationResult]:
         return render_validated("azure", self.to_yaml)

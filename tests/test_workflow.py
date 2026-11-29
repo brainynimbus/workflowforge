@@ -20,7 +20,7 @@ def test_workflow_yaml_generation():
     """Test YAML generation includes WorkflowForge comment."""
     workflow = Workflow(name="Test", on=on_push())
     yaml_output = workflow.to_yaml()
-    assert "# Do not modify - Generated with WorkflowForge" in yaml_output
+    assert "# Automatically generated. Do not edit manually." in yaml_output
     assert "name: Test" in yaml_output
 
 
