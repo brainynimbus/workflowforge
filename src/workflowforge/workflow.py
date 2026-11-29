@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 from ruamel.yaml import YAML
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from .documentation import generate_workflow_readme
 from .generated_header import generated_header
@@ -104,6 +105,14 @@ class Workflow(BaseModel):
 
         security = security_comments("github", workflow_dict)
         workflow_dict = annotate_github_actions(workflow_dict)
+
+        # Quote long commands before dumping to avoid plain-scalar folding
+        # introducing trailing spaces without changing the command itself.
+        for job in workflow_dict["jobs"].values():
+            for step in job.get("steps") or []:
+                command = step.get("run")
+                if isinstance(command, str) and len(command) > 100:
+                    step["run"] = DoubleQuotedScalarString(command)
 
         yaml = YAML()
         yaml.default_flow_style = False

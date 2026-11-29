@@ -90,3 +90,22 @@ does not execute or fully parse expressions, resolve remote or local
 workflow contracts across files, verify organization secret inheritance,
 or determine effective permissions or cache caps across nested workflows.
 GitHub remains the authority for runtime behavior and access checks.
+
+## Native execution evidence
+
+The [native smoke run 46223148299](https://github.com/brainynimbus/workflowforge/actions/runs/46223148299)
+completed successfully on GitHub-hosted runners. Its dedicated certification
+branch, `ci/github-actions-native-smoke`, contains two workflows generated
+from the committed library at `c0dc47a`. The fixture commit is `1e49b63`.
+
+The run verified a local reusable workflow invocation, typed string,
+boolean and number inputs (including false and zero), output propagation
+through the called job and the calling job, and dependency execution.
+Both jobs completed successfully with empty token permissions. The smoke
+test does not establish native acceptance of every configuration in this
+inventory, nor cross-repository access or secret-inheritance behavior.
+
+Long shell commands are emitted using a quoted YAML scalar to avoid
+artificial trailing spaces when wrapping plain scalars. Regression tests
+compare the parsed command to the original string. See
+[YAML 1.2.2 scalar styles](https://yaml.org/spec/1.2.2/#73-flow-scalar-styles).

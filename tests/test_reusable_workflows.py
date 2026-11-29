@@ -507,3 +507,46 @@ def test_execution_job_cache_mode_alias():
     job.add_step(gh.run("echo ok"))
     workflow = gh.workflow(name="CI", on=gh.on_push()).add_job("build", job)
     assert parse(workflow)["jobs"]["build"]["cache-mode"] == "read"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        (
+            'test "$TARGET" = smoke && test "$ENABLED" = false && '
+            'test "$COUNT" = 0 && echo \'result=ok\' >> "$GITHUB_OUTPUT"'
+        ),
+        "echo " + "word " * 60,
+        'printf "%s\\n" "' + "two  spaces " * 25 + '"',
+        "echo " + "word " * 40 + "\n" + "echo done\n",
+        "echo " + "word " * 40 + "\r\n",
+    ],
+)
+def test_long_run_command_preserves_content_without_artificial_whitespace(command):
+    workflow = gh.workflow(name="Long command", on=gh.on_push()).add_job(
+        "check", gh.job(runs_on="ubuntu-latest").add_step(gh.run(command))
+    )
+    rendered = workflow.to_yaml()
+    assert all(line == line.rstrip() for line in rendered.splitlines())
+    assert (
+        YAML(typ="safe").load(rendered)["jobs"]["check"]["steps"][0]["run"] == command
+    )
+    assert workflow.to_yaml() == rendered
+    workflow.validate().require_valid(include_warnings=True)
+
+
+def test_long_run_command_retains_pinning_diagnostic():
+    command = 'docker run alpine echo "' + "word " * 40 + '"'
+    workflow = gh.workflow(name="Long command", on=gh.on_push()).add_job(
+        "check", gh.job(runs_on="ubuntu-latest").add_step(gh.run(command))
+    )
+    findings = workflow.validate()
+    assert any(item.code == "UNPINNED_REFERENCE" for item in findings.warnings)
+    from workflowforge import PinningWarning
+
+    with pytest.warns(PinningWarning):
+        rendered = workflow.to_yaml()
+    assert "WARNING (WorkflowForge pinning)" in rendered
+    assert (
+        YAML(typ="safe").load(rendered)["jobs"]["check"]["steps"][0]["run"] == command
+    )
