@@ -7,9 +7,8 @@ name = "workflowforge"
 version = "1.1.3"
 description = "A robust and flexible library for creating GitHub Actions workflows, Jenkins pipelines, and AWS CodeBuild BuildSpecs programmatically in Python"
 authors = [{name = "Brainy Nimbus, LLC", email = "info@brainynimbus.io"}]
-license = {text = "MIT"}
-# TODO: Update to SPDX format when setuptools>=77.0.0 is available
-# license = "MIT"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
 requires-python = ">=3.13"
 keywords = ["github-actions", "jenkins", "codebuild", "aws", "workflow", "ci-cd", "automation", "yaml", "devops", "pipeline", "buildspec"]
@@ -54,6 +53,7 @@ dev = [
     "urllib3>=2.8.0",
     "idna>=3.15",
     "setuptools-scm>=10.3.4",
+    "python-semantic-release==10.7.0",
 ]
 
 [project.urls]
@@ -88,3 +88,23 @@ show_error_codes = true
 init_forbid_extra = true
 init_typed = true
 warn_required_dynamic_aliases = true
+
+[tool.semantic_release]
+version_toml = ["pyproject.toml:project.version"]
+version_variables = ["src/workflowforge/__init__.py:__version__"]
+tag_format = "v{version}"
+commit_parser = "conventional"
+commit_message = "chore(release): {version}"
+assets = ["uv.lock"]
+build_command = "uv lock && uv run --locked --python 3.13 --extra dev python -m build --no-isolation && uv run --no-sync --python 3.13 twine check dist/*"
+
+[tool.semantic_release.branches.main]
+match = "^main$"
+prerelease = false
+
+[tool.semantic_release.changelog]
+mode = "update"
+insertion_flag = "<!-- version list -->"
+
+[tool.semantic_release.remote.token]
+env = "GH_TOKEN"

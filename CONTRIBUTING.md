@@ -74,11 +74,22 @@ Include the completed pull request template to help reviewers understand scope a
 - [ ] The branch merges cleanly into `main`.
 - [ ] All CI checks pass.
 - [ ] Tests and linters were executed as listed above.
-- [ ] Documentation (README, CHANGELOG, examples) was updated when behaviour changes.
+- [ ] Documentation (README and examples) was updated when behaviour changes.
 - [ ] Commits follow `type(scope): description`.
 
 ## Release Process
 
-Maintainers: when preparing a release, update `pyproject.toml`, `src/workflowforge/__init__.py`, and `CHANGELOG.md` together. Tag releases with the `vX.Y.Z` format and verify the tag guard in `.github/workflows/publish.yml` passes before publishing.
+Do not edit `CHANGELOG.md` or package version fields manually. Python Semantic Release derives versions from Conventional Commits (`fix` and `perf`: patch; `feat`: minor; breaking changes: major). Preserve breaking-change markers in squash-merge commit messages.
+
+Maintainers dispatch `Publish WorkflowForge to PyPI` on `main` and select `pypi` to release. The workflow runs tests and security checks, updates both version fields and the lockfile, generates the changelog, creates the release commit and tag, and publishes the tagged package through PyPI trusted publishing. If no new version is due, it retries publication of the last tag. Select `testpypi` to publish a uniquely versioned preview without creating Git tags or releases.
+
+To inspect the next version locally on `main` without changing files or publishing:
+
+```bash
+uv sync --locked --extra dev
+uv run --no-sync semantic-release --noop version --print
+```
+
+The existing PyPI and TestPyPI environments must authorize the workflow through trusted publishing. A branch or environment policy that prevents the workflow token from pushing the release commit will need a maintainer-approved adjustment.
 
 Thank you for helping make WorkflowForge better!

@@ -57,7 +57,7 @@
 - [ ] Docstrings added/updated for new functions/classes
 - [ ] README updated if needed
 - [ ] Examples updated if needed
-- [ ] CHANGELOG.md updated
+- [ ] Conventional Commit describes the change for automatic changelog generation
 
 ## 🔒 Security & Performance
 

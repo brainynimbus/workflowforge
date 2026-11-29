@@ -6,13 +6,10 @@ on:
   pull_request:
     branches:
       - main
-  release:
-    types:
-      - published
   workflow_dispatch:
     inputs:
       target:
-        description: Publish target (testpypi|pypi)
+        description: Release target (testpypi or pypi)
         required: true
         default: testpypi
         type: choice
@@ -21,6 +18,9 @@ on:
           - pypi
 permissions:
   contents: read
+concurrency:
+  group: workflowforge-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   test:
     steps:
@@ -98,13 +98,6 @@ jobs:
         name: Install locked build tools
       - run: uv run --no-sync python -m build --no-isolation
         name: Build package
-      - run: "echo \"Verifying tag matches pyproject version for release runs...\"\nPYPROJECT_VERSION=$(python - <<'PY'\n\
-          import tomllib\nwith open('pyproject.toml', 'rb') as f:\n    data = tomllib.load(f)\nprint(data['project']['version'])\n\
-          PY\n)\nTAG_NAME=${GITHUB_REF_NAME#v}\necho \"pyproject version: ${PYPROJECT_VERSION}\"\necho \"tag version     :
-          ${TAG_NAME}\"\nif [ \"${{ github.event_name }}\" = \"release\" ] &&  [ \"$PYPROJECT_VERSION\" != \"$TAG_NAME\" ];
-          then\n  echo \"ERROR: Version mismatch  (pyproject=$PYPROJECT_VERSION tag=$TAG_NAME). Aborting.\" >&2\n  exit 1\n\
-          fi\n"
-        name: Verify tag and project version match
       - run: uv run --no-sync twine check dist/*
         name: Verify package metadata
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -116,48 +109,137 @@ jobs:
       - test
       - security
     runs-on: ubuntu-latest
-  publish-testpypi:
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        name: Download build artifacts
-        with:
-          name: dist
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
-        name: Publish to TestPyPI
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          skip-existing: 'true'
-          verify-metadata: 'true'
-          print-hash: 'true'
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.inputs.target == 'pypi'
     needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.7"
+      - run: uv sync --locked --extra dev --python 3.13
+        name: Install locked release tooling
+      - name: Create semantic release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --tags
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          version=$(uv run --no-sync semantic-release version --print)
+          previous=$(uv run --no-sync semantic-release version --print-last-released)
+          if [[ "$version" != "$previous" ]]; then
+            uv run --no-sync semantic-release version
+          fi
+          tag="v$version"
+          git fetch origin --tags
+          git merge-base --is-ancestor "$tag" HEAD
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+  release-build:
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && ((github.event.inputs.target == 'testpypi' && needs.release.result == 'skipped') || (github.event.inputs.target == 'pypi' && needs.release.result == 'success'))
+    needs: [build, release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.release.outputs.tag || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.7"
+      - run: uv sync --locked --extra dev --python 3.13
+        name: Install locked dependencies
+      - name: Verify release version
+        if: github.event.inputs.target == 'pypi'
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          import tomllib
+          from workflowforge import __version__
+
+          with open("pyproject.toml", "rb") as file:
+              version = tomllib.load(file)["project"]["version"]
+          assert version == __version__ == os.environ["RELEASE_VERSION"]
+          PY
+      - name: Set unique TestPyPI preview version
+        if: github.event.inputs.target == 'testpypi'
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          import tomllib
+
+          project = Path("pyproject.toml")
+          content = project.read_text()
+          version = tomllib.loads(content)["project"]["version"]
+          preview = f'{version}.dev{os.environ["GITHUB_RUN_ID"]}{os.environ["GITHUB_RUN_ATTEMPT"]}'
+          project.write_text(content.replace(f'version = "{version}"', f'version = "{preview}"', 1))
+          module = Path("src/workflowforge/__init__.py")
+          module.write_text(re.sub(r'__version__ = ".*?"', f'__version__ = "{preview}"', module.read_text()))
+          PY
+          uv lock
+      - run: uv run --locked --extra dev python -m build --no-isolation
+        name: Build release package
+      - run: uv run --no-sync twine check dist/*
+        name: Verify metadata
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dist
+          path: dist/
+          if-no-files-found: error
+  publish-testpypi:
+    if: github.event.inputs.target == 'testpypi'
+    needs: release-build
+    runs-on: ubuntu-latest
     environment:
       name: testpypi
       url: https://test.pypi.org/p/workflowforge
     permissions:
       id-token: write
-    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      github.event.inputs.target == 'testpypi')
-    runs-on: ubuntu-latest
-  publish-pypi:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        name: Download build artifacts
         with:
-          name: dist
+          name: release-dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
-        name: Publish to PyPI
         with:
+          repository-url: https://test.pypi.org/legacy/
           skip-existing: 'true'
-          verify-metadata: 'true'
-          print-hash: 'true'
-    needs: build
+  publish-pypi:
+    if: github.event.inputs.target == 'pypi'
+    needs: release-build
+    runs-on: ubuntu-latest
     environment:
       name: pypi
       url: https://pypi.org/p/workflowforge
     permissions:
       id-token: write
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.inputs.target ==
-      'pypi')
-    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          skip-existing: 'true'
