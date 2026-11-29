@@ -250,6 +250,14 @@ def validate_trigger_options(events: Any) -> list[str]:
                 errors.append(
                     "on.repository_dispatch.types must be at most 100 characters each"
                 )
+        if event == "image_version":
+            if set(config) - {"names", "versions"}:
+                errors.append("on.image_version contains unsupported fields")
+            for field in ("names", "versions"):
+                if field in config and not _strings(config[field]):
+                    errors.append(
+                        f"on.image_version.{field} must be a nonempty string list"
+                    )
         if event == "workflow_run" and not _strings(config.get("workflows")):
             errors.append("workflow_run.workflows requires nonempty workflow names")
         if event == "workflow_dispatch":

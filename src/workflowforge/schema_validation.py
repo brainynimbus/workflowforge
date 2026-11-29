@@ -4,6 +4,7 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
+from .control_validation import validate_job_controls, validate_step_controls
 from .execution_validation import validate_execution
 from .reusable_validation import (
     validate_cache_mode,
@@ -11,7 +12,6 @@ from .reusable_validation import (
     validate_call_trigger,
     validate_concurrency,
 )
-from .reusable_workflows import is_expression
 from .trigger_validation import validate_trigger_options
 
 # Keep validation lightweight by covering common GitHub Actions fields.
@@ -150,11 +150,7 @@ def validate_github_actions_schema(workflow_dict: dict[str, Any]) -> list[str]:
                     job_config["concurrency"], f"{path}.concurrency", job_level=True
                 )
             )
-        strategy = job_config.get("strategy")
-        if isinstance(strategy, dict):
-            matrix = strategy.get("matrix")
-            if isinstance(matrix, str) and not is_expression(matrix):
-                errors.append(f"{path}.strategy.matrix must be a mapping or expression")
+        errors.extend(validate_job_controls(job_config, path))
 
         for field in job_config.keys():
             if field not in GITHUB_ACTIONS_SCHEMA["valid_job_fields"]:
@@ -179,6 +175,7 @@ def validate_github_actions_schema(workflow_dict: dict[str, Any]) -> list[str]:
                     f"Step {index} in job '{job_name}' must include either 'uses' or 'run'"
                 )
 
+            errors.extend(validate_step_controls(step, f"{path}.steps[{index}]"))
             for field in step.keys():
                 if field not in GITHUB_ACTIONS_SCHEMA["valid_step_fields"]:
                     errors.append(

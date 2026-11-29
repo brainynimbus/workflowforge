@@ -119,9 +119,17 @@ class Workflow(BaseModel):
         # introducing trailing spaces without changing the command itself.
         for job in workflow_dict["jobs"].values():
             for step in job.get("steps") or []:
-                command = step.get("run")
-                if isinstance(command, str) and len(command) > 100:
-                    step["run"] = DoubleQuotedScalarString(command)
+                for field in (
+                    "run",
+                    "if",
+                    "name",
+                    "working-directory",
+                    "timeout-minutes",
+                    "continue-on-error",
+                ):
+                    value = step.get(field)
+                    if isinstance(value, str) and len(value) > 100:
+                        step[field] = DoubleQuotedScalarString(value)
 
         yaml = YAML()
         yaml.default_flow_style = False

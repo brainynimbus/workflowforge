@@ -156,7 +156,7 @@ class ReusableWorkflowJob(_NativeModel):
     secrets: dict[str, str] | Literal["inherit"] | None = None
     strategy: Strategy | None = None
     needs: str | list[str] | None = None
-    if_condition: str | None = Field(None, alias="if")
+    if_condition: StrictBool | str | None = Field(None, alias="if")
     concurrency: str | Concurrency | None = None
     permissions: Permissions | None = None
     cache_mode: CacheMode | None = Field(None, alias="cache-mode")
@@ -166,7 +166,7 @@ class ReusableWorkflowJob(_NativeModel):
         self.needs = job_ids[0] if len(job_ids) == 1 else list(job_ids)
         return self
 
-    def set_condition(self, condition: str) -> "ReusableWorkflowJob":
+    def set_condition(self, condition: bool | str) -> "ReusableWorkflowJob":
         """Set the condition for the call."""
         self.if_condition = condition
         return self
@@ -189,7 +189,7 @@ def call_workflow(
     secrets: dict[str, str] | Literal["inherit"] | None = None,
     strategy: Strategy | None = None,
     needs: str | list[str] | None = None,
-    if_condition: str | None = None,
+    if_condition: bool | str | None = None,
     concurrency: str | Concurrency | None = None,
     permissions: Permissions | None = None,
     cache_mode: CacheMode | None = None,

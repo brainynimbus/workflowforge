@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 
 class Matrix(BaseModel):
@@ -29,10 +29,10 @@ class Strategy(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     matrix: Matrix | str | None = Field(None, description="Configuration matrix")
-    fail_fast: bool | None = Field(
+    fail_fast: StrictBool | str | None = Field(
         None, alias="fail-fast", description="Fail fast on error"
     )
-    max_parallel: int | None = Field(
+    max_parallel: StrictInt | str | None = Field(
         None, alias="max-parallel", description="Maximum parallel jobs"
     )
 
@@ -62,8 +62,8 @@ def matrix(**variables: Any) -> Matrix:
 
 def strategy(
     matrix: Matrix | str | None = None,
-    fail_fast: bool | None = None,
-    max_parallel: int | None = None,
+    fail_fast: bool | str | None = None,
+    max_parallel: int | str | None = None,
 ) -> Strategy:
     """Create a Strategy conveniently."""
     return Strategy(matrix=matrix, fail_fast=fail_fast, max_parallel=max_parallel)

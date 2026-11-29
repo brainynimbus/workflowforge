@@ -4,6 +4,7 @@ import math
 import re
 from typing import Any
 
+from .expressions import validate_expression
 from .reusable_workflows import (
     expression_contexts,
     is_expression,
@@ -46,7 +47,15 @@ def _input_default_matches(kind: str, value: Any) -> bool:
 
 def _validate_contexts(value: Any, allowed: set[str], path: str) -> list[str]:
     forbidden = expression_contexts(value) - allowed
-    return [f"{path} does not allow the {name} context" for name in sorted(forbidden)]
+    if forbidden:
+        return [
+            f"{path} does not allow the {name} context" for name in sorted(forbidden)
+        ]
+    return (
+        validate_expression(value, path, contexts=frozenset(allowed))
+        if isinstance(value, str)
+        else []
+    )
 
 
 def validate_call_trigger(call: Any, jobs: Any) -> list[str]:

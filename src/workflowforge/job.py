@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from .environment import Environment
 from .execution import (
@@ -34,7 +34,7 @@ class Job(BaseModel):
     snapshot: str | RunnerSnapshot | None = None
     steps: list[Step] = Field(default_factory=list, description="Job steps")
     needs: str | list[str] | None = Field(None, description="Job dependencies")
-    if_condition: str | None = Field(
+    if_condition: StrictBool | str | None = Field(
         None, alias="if", description="Job execution condition"
     )
     strategy: Strategy | None = Field(None, description="Matrix strategy")
@@ -45,8 +45,12 @@ class Job(BaseModel):
     defaults: Defaults | dict[str, Any] | None = Field(
         None, description="Default settings"
     )
-    timeout_minutes: int | None = Field(None, description="Timeout in minutes")
-    continue_on_error: bool | None = Field(None, description="Continue on error")
+    timeout_minutes: StrictInt | str | None = Field(
+        None, description="Timeout in minutes"
+    )
+    continue_on_error: StrictBool | str | None = Field(
+        None, description="Continue on error"
+    )
     container: str | JobContainer | dict[str, Any] | None = Field(
         None, description="Job container"
     )
@@ -78,12 +82,12 @@ class Job(BaseModel):
             self.needs = list(job_ids)
         return self
 
-    def set_condition(self, condition: str) -> "Job":
+    def set_condition(self, condition: bool | str) -> "Job":
         """Set condition for job execution."""
         self.if_condition = condition
         return self
 
-    def set_timeout(self, minutes: int) -> "Job":
+    def set_timeout(self, minutes: int | str) -> "Job":
         """Set job timeout."""
         self.timeout_minutes = minutes
         return self

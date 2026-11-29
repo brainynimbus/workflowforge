@@ -163,6 +163,18 @@ class ActivityTrigger(Trigger):
         )
 
 
+class ImageVersionTrigger(Trigger):
+    """Trigger on newly available custom runner image versions."""
+
+    model_config = ConfigDict(extra="forbid")
+    names: list[str] | None = None
+    versions: list[str] | None = None
+
+    def to_dict(self) -> str | dict[str, Any]:
+        config = self.model_dump(exclude_none=True)
+        return {"image_version": config} if config else "image_version"
+
+
 class DispatchInput(BaseModel):
     """A typed manual-dispatch input declaration."""
 
@@ -280,3 +292,5 @@ on_pull_request_target = PullRequestTargetTrigger
 on_merge_group = MergeGroupTrigger
 on_workflow_run = WorkflowRunTrigger
 on_event = ActivityTrigger
+
+on_image_version = ImageVersionTrigger

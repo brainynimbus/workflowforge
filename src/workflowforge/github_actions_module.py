@@ -27,13 +27,15 @@ from .reusable_workflows import (
     WorkflowCallTrigger,
 )
 from .secrets import github_context, GitHubContext, Secret, secret, Variable, variable
-from .step import action, ActionStep, run, RunStep, Step
+from .step import action, ActionStep, run, RunStep, Step, StepOptions
 from .strategy import Matrix, matrix, Strategy, strategy
 from .triggers import (
     ActivityTrigger,
     DispatchInput,
+    ImageVersionTrigger,
     MergeGroupTrigger,
     on_event,
+    on_image_version,
     on_merge_group,
     on_pull_request,
     on_pull_request_target,
@@ -92,6 +94,9 @@ __all__ = [
     "call_workflow",
     "on_workflow_call",
     "Step",
+    "StepOptions",
+    "ImageVersionTrigger",
+    "on_image_version",
     "ActionStep",
     "RunStep",
     "PushTrigger",

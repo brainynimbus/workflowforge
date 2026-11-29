@@ -76,9 +76,15 @@ class _Checks:
         if not re.fullmatch(pattern, value):
             self.error("INVALID_ID", location, "Invalid identifier")
 
-    def positive(self, value: int | None, location: str) -> None:
-        if value is not None and value <= 0:
-            self.error("INVALID_VALUE", location, "Value must be positive")
+    def positive(self, value: Any, location: str) -> None:
+        # String expressions are validated by the provider schema. Retain the
+        # existing structured location for invalid literal numeric controls.
+        if (
+            value is not None
+            and not isinstance(value, str)
+            and (type(value) is not int or value <= 0)
+        ):
+            self.error("INVALID_VALUE", location, "Value must be a positive integer")
 
 
 def _github(data: dict[str, Any], checks: _Checks) -> None:
