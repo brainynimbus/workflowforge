@@ -41,7 +41,7 @@ class ActionStep(Step):
             result["if"] = self.if_condition
         if self.continue_on_error is not None:
             result["continue-on-error"] = self.continue_on_error
-        if self.timeout_minutes:
+        if self.timeout_minutes is not None:
             result["timeout-minutes"] = self.timeout_minutes
         if self.env:
             result["env"] = self.env
@@ -72,7 +72,7 @@ class RunStep(Step):
             result["if"] = self.if_condition
         if self.continue_on_error is not None:
             result["continue-on-error"] = self.continue_on_error
-        if self.timeout_minutes:
+        if self.timeout_minutes is not None:
             result["timeout-minutes"] = self.timeout_minutes
         if self.env:
             result["env"] = self.env

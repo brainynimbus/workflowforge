@@ -99,4 +99,9 @@ class Job(BaseModel):
             data["runs-on"] = data["runs_on"]
             del data["runs_on"]
 
+        for field in ("timeout_minutes", "continue_on_error"):
+            if field in data:
+                data[field.replace("_", "-")] = data.pop(field)
+        if self.strategy is not None and "strategy" in data:
+            data["strategy"] = self.strategy.model_dump(**kwargs)
         return data

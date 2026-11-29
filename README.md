@@ -127,6 +127,37 @@ workflowforge compile examples/github_actions/basic_ci.py --readme --diagram
 workflowforge compile examples/azure_devops/python_ci_scan.py --checkov
 ```
 
+## Pipeline validation
+
+All four providers expose an offline validation interface:
+
+```python
+result = pipeline.validate()
+if not result.is_valid:
+    for diagnostic in result.errors:
+        print(diagnostic.code, diagnostic.location, diagnostic.message)
+```
+
+Each diagnostic provides a code, severity, location and message. Errors
+indicate invalid structure; warnings include mutable dependency references.
+`result.is_valid` is false only when errors exist.
+`result.require_valid(include_warnings=True)` rejects both errors and warnings.
+
+Use `pipeline.save("pipeline.yml", strict=True)` (or the appropriate output
+filename for the provider) to reject invalid output before writing a file.
+The CLI uses the same engine with `workflowforge compile --strict`.
+Normal library saves retain their previous advisory behavior.
+
+Validation covers supported model fields and generated YAML syntax,
+GitHub job dependencies and cycles, Azure identifiers and matrix names,
+CodeBuild phases and commands, and Jenkins stage and agent constraints.
+It does not execute commands, verify remote resources, or replace the
+provider's native validator.
+
+For Pydantic model construction use `Model.model_validate(data)`;
+the deprecated Pydantic `Model.validate(data)` name is now reserved for
+instance-level pipeline validation.
+
 ## Workflow documentation
 
 Generate a deterministic README and optional diagram:

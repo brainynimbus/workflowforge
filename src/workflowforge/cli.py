@@ -18,7 +18,7 @@ from .codebuild import BuildSpec
 from .documentation import generate_workflow_readme
 from .jenkins import JenkinsPipeline
 from .pinning import PinningWarning
-from .schema_validation import validate_workflow_yaml, validate_yaml_syntax
+from .pipeline_validation import ValidationResult
 from .visualization import visualizer
 from .workflow import Workflow
 
@@ -34,6 +34,7 @@ class Compilation:
     pipeline: Pipeline
     platform: str
     content: str
+    validation: ValidationResult
 
 
 @contextmanager
@@ -123,37 +124,17 @@ def _plan(source: Path, root: Path, output: Path | None) -> Compilation:
         source.parent if output is None else output / source.parent.relative_to(root)
     )
     if isinstance(model, JenkinsPipeline):
-        platform, name, content = "jenkins", "Jenkinsfile", model.to_jenkinsfile()
+        platform, name = "jenkins", "Jenkinsfile"
     elif isinstance(model, BuildSpec):
-        platform, name, content = "codebuild", "buildspec.yml", model.to_yaml()
+        platform, name = "codebuild", "buildspec.yml"
     elif isinstance(model, ADOPipeline):
-        platform, name, content = "azure", source.stem + ".yml", model.to_yaml()
+        platform, name = "azure", source.stem + ".yml"
     else:
-        platform, name, content = "github", source.stem + ".yml", model.to_yaml()
-    return Compilation(source, folder / name, model, platform, content)
-
-
-def _validate(plan: Compilation) -> list[str]:
-    if isinstance(plan.pipeline, Workflow):
-        errors = validate_workflow_yaml(plan.content)
-        if not plan.pipeline.jobs:
-            errors.append("workflow must contain at least one job")
-        return errors
-    if isinstance(plan.pipeline, JenkinsPipeline):
-        return [] if plan.pipeline.stages else ["pipeline must contain stages"]
-    errors = validate_yaml_syntax(plan.content)
-    if isinstance(plan.pipeline, ADOPipeline) and not plan.pipeline.jobs:
-        errors.append("pipeline must contain jobs")
-    if isinstance(plan.pipeline, BuildSpec) and not any(
-        (
-            plan.pipeline.install,
-            plan.pipeline.pre_build,
-            plan.pipeline.build,
-            plan.pipeline.post_build,
-        )
-    ):
-        errors.append("buildspec must contain phases")
-    return errors
+        platform, name = "github", source.stem + ".yml"
+    content, result = model._render_validated()
+    if not content:
+        result.require_valid()
+    return Compilation(source, folder / name, model, platform, content, result)
 
 
 def _diagram(plan: Compilation) -> None:
@@ -226,11 +207,10 @@ def _compile(args: argparse.Namespace) -> int:
             if target.exists() and not target.is_file():
                 raise ValueError(f"output is not a regular file: {target}")
             destinations.add(resolved)
-        errors = _validate(plan)
-        for error in errors:
-            logger.warning("%s: %s", plan.source, error)
-        if args.strict and errors:
-            raise ValueError(f"validation failed: {plan.source}")
+        for diagnostic in plan.validation.diagnostics:
+            logger.warning("%s: %s", plan.source, diagnostic)
+        if args.strict:
+            plan.validation.require_valid(include_warnings=True)
     for plan in plans:
         if args.dry_run:
             sys.stdout.write(f"--- {plan.target} ---\n{plan.content}\n")

@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
 from .pinning import annotate_azure_devops
+from .pipeline_validation import render_validated, ValidationResult
 
 logger = logging.getLogger(__name__)
 
@@ -185,13 +186,27 @@ class ADOPipeline(BaseModel):
         content = stream.getvalue()
         return f"# Do not modify - Generated with WorkflowForge\n{content}"
 
+    def _render_validated(self) -> tuple[str, ValidationResult]:
+        return render_validated("azure", self.to_yaml)
+
+    def validate(self) -> ValidationResult:  # type: ignore[override]
+        """Validate the pipeline without writing files or executing steps."""
+        return self._render_validated()[1]
+
     def save(
         self,
         filepath: str = "azure-pipelines.yml",
         scan_with_checkov: bool = False,
+        *,
+        strict: bool = False,
     ) -> None:
+        if strict:
+            content, result = self._render_validated()
+            result.require_valid(include_warnings=True)
+        else:
+            content = self.to_yaml()
         with open(filepath, "w", encoding="utf-8") as f:
-            f.write(self.to_yaml())
+            f.write(content)
         if scan_with_checkov:
             try:
                 import subprocess  # nosec B404

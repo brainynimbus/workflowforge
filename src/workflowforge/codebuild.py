@@ -10,6 +10,7 @@ from ruamel.yaml import YAML
 
 from .documentation import generate_workflow_readme
 from .pinning import annotate_codebuild
+from .pipeline_validation import render_validated, ValidationResult
 from .visualization import visualizer
 
 logger = logging.getLogger(__name__)
@@ -290,11 +291,20 @@ class BuildSpec(BaseModel):
         viz = visualizer(output_format=output_format)
         return viz.generate_codebuild_diagram(self)
 
+    def _render_validated(self) -> tuple[str, ValidationResult]:
+        return render_validated("codebuild", self.to_yaml)
+
+    def validate(self) -> ValidationResult:  # type: ignore[override]
+        """Validate the pipeline without writing files or executing steps."""
+        return self._render_validated()[1]
+
     def save(
         self,
         filepath: str = "buildspec.yml",
         generate_readme: bool = False,
         generate_diagram: bool = True,
+        *,
+        strict: bool = False,
     ) -> None:
         """Save BuildSpec to file.
 
@@ -304,7 +314,11 @@ class BuildSpec(BaseModel):
             generate_readme: Whether to also generate a README file
             generate_diagram: Whether to generate visual diagram
         """
-        content = self.to_yaml()
+        if strict:
+            content, result = self._render_validated()
+            result.require_valid(include_warnings=True)
+        else:
+            content = self.to_yaml()
         with open(filepath, "w", encoding="utf-8") as f:
             f.write(content)
 

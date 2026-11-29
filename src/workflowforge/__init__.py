@@ -12,6 +12,8 @@ from . import codebuild as aws_codebuild
 from . import github_actions_module as github_actions
 from . import jenkins as jenkins_platform
 from .pinning import PinningWarning
+from .pipeline_validation import Diagnostic, ValidationResult
+from .validation import ValidationError
 
 
 def _configure_logging() -> None:
@@ -39,4 +41,7 @@ __all__ = [
     "aws_codebuild",
     "azure_devops",
     "PinningWarning",
+    "Diagnostic",
+    "ValidationResult",
+    "ValidationError",
 ]

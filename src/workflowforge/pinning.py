@@ -35,6 +35,22 @@ def collect_pinning_diagnostics() -> Iterator[list[str]]:
         _diagnostics.reset(context_token)
 
 
+_captured: ContextVar[list[tuple[str, str]] | None] = ContextVar(
+    "captured_pinning_diagnostics", default=None
+)
+
+
+@contextmanager
+def capture_pinning_diagnostics() -> Iterator[list[tuple[str, str]]]:
+    """Collect structured pinning warnings without emitting Python warnings."""
+    findings: list[tuple[str, str]] = []
+    context_token = _captured.set(findings)
+    try:
+        yield findings
+    finally:
+        _captured.reset(context_token)
+
+
 def pinning_comments(messages: list[str], prefix: str = "#") -> list[str]:
     """Render safe single-line comments, even for unusual model identifiers."""
     return [
@@ -59,6 +75,10 @@ def _warn(location: str, reference: str, requirement: str) -> None:
     messages = _diagnostics.get()
     if messages is not None:
         messages.append(message)
+    captured = _captured.get()
+    if captured is not None:
+        captured.append((safe_location, f"{reason}; pin to {requirement}."))
+        return
     warnings.warn(
         message,
         PinningWarning,
