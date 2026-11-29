@@ -1,0 +1,47 @@
+#     __________________________
+#  __/                          |
+#  \                            |
+#   \_________          ________/
+#             \        /
+#              |      |
+#             /        \
+#         ___/          \___
+#        |__________________|
+#
+# WorkflowForge | Pipeline as Code
+# Automatically generated. Do not edit manually.
+# https://github.com/brainynimbus/workflowforge
+name: Native reusable smoke
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      enabled:
+        type: boolean
+        default: false
+      count:
+        type: number
+        default: 0
+    outputs:
+      result:
+        value: ${{ jobs.check.outputs.result }}
+jobs:
+  check:
+    steps:
+      - run: test "$VALUE" = smoke
+        env:
+          VALUE: ${{ inputs.target }}
+      - run: test "$VALUE" = false
+        env:
+          VALUE: ${{ inputs.enabled }}
+      - run: test "$VALUE" = 0
+        env:
+          VALUE: ${{ inputs.count }}
+      - run: echo "result=ok" >> "$GITHUB_OUTPUT"
+        id: verify
+    outputs:
+      result: ${{ steps.verify.outputs.result }}
+    runs-on: ubuntu-latest
+permissions: {}

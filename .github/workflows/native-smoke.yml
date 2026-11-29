@@ -1,0 +1,37 @@
+#     __________________________
+#  __/                          |
+#  \                            |
+#   \_________          ________/
+#             \        /
+#              |      |
+#             /        \
+#         ___/          \___
+#        |__________________|
+#
+# WorkflowForge | Pipeline as Code
+# Automatically generated. Do not edit manually.
+# https://github.com/brainynimbus/workflowforge
+name: WorkflowForge native smoke
+on:
+  push:
+    branches:
+      - ci/github-actions-native-smoke
+jobs:
+  call:
+    uses: ./.github/workflows/native-smoke-called.yml
+    with:
+      target: smoke
+      enabled: false
+      count: 0
+    permissions: {}
+  verify:
+    steps:
+      - run: test "$RESULT" = ok
+        env:
+          RESULT: ${{ needs.call.outputs.result }}
+    needs: call
+    runs-on: ubuntu-latest
+concurrency:
+  group: native-smoke
+  cancel-in-progress: false
+permissions: {}
