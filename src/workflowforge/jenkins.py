@@ -14,6 +14,7 @@ from .pinning import (
     collect_pinning_diagnostics,
     pinning_comments,
 )
+from .pipeline_validation import render_validated, ValidationResult
 from .visualization import visualizer
 
 logger = logging.getLogger(__name__)
@@ -304,11 +305,22 @@ class JenkinsPipeline(BaseModel):
         viz = visualizer(output_format=output_format)
         return viz.generate_jenkins_diagram(self)
 
+    def _render_validated(self) -> tuple[str, ValidationResult]:
+        return render_validated(
+            "jenkins", self.to_jenkinsfile, model_data=self.model_dump()
+        )
+
+    def validate(self) -> ValidationResult:  # type: ignore[override]
+        """Validate the pipeline without writing files or executing steps."""
+        return self._render_validated()[1]
+
     def save(
         self,
         filepath: str = "Jenkinsfile",
         generate_readme: bool = False,
         generate_diagram: bool = True,
+        *,
+        strict: bool = False,
     ) -> None:
         """Save pipeline to Jenkinsfile.
 
@@ -318,7 +330,11 @@ class JenkinsPipeline(BaseModel):
             generate_readme: Whether to also generate a README file
             generate_diagram: Whether to generate visual diagram
         """
-        content = self.to_jenkinsfile()
+        if strict:
+            content, result = self._render_validated()
+            result.require_valid(include_warnings=True)
+        else:
+            content = self.to_jenkinsfile()
         with open(filepath, "w", encoding="utf-8") as f:
             f.write(content)
 

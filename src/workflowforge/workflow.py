@@ -13,6 +13,7 @@ from ruamel.yaml import YAML
 from .documentation import generate_workflow_readme
 from .job import Job
 from .pinning import annotate_github_actions
+from .pipeline_validation import render_validated, ValidationResult
 from .triggers import Trigger
 from .visualization import visualizer
 
@@ -23,7 +24,7 @@ class Workflow(BaseModel):
     """Represents a complete GitHub Actions workflow."""
 
     name: str = Field(..., description="Nombre del workflow")
-    on: Trigger | list[Trigger] | dict[str, Any] = Field(
+    on: dict[str, Any] | Trigger | list[Trigger] = Field(
         ..., description="Eventos que disparan el workflow"
     )
     jobs: dict[str, Job] = Field(default_factory=dict, description="Jobs del workflow")
@@ -104,12 +105,21 @@ class Workflow(BaseModel):
         viz = visualizer(output_format=output_format)
         return viz.generate_github_diagram(self)
 
+    def _render_validated(self) -> tuple[str, ValidationResult]:
+        return render_validated("github", self.to_yaml)
+
+    def validate(self) -> ValidationResult:  # type: ignore[override]
+        """Validate the pipeline without writing files or executing steps."""
+        return self._render_validated()[1]
+
     def save(
         self,
         filepath: str | None = None,
         generate_readme: bool = False,
         generate_diagram: bool = True,
         scan_with_checkov: bool = False,
+        *,
+        strict: bool = False,
     ) -> None:
         """Save workflow to YAML file.
 
@@ -123,7 +133,11 @@ class Workflow(BaseModel):
             safe_name = self.name.lower().replace(" ", "-").replace("_", "-")
             filepath = f"{safe_name}.yml"
 
-        content = self.to_yaml()
+        if strict:
+            content, result = self._render_validated()
+            result.require_valid(include_warnings=True)
+        else:
+            content = self.to_yaml()
         with open(filepath, "w", encoding="utf-8") as f:
             f.write(content)
 
@@ -189,6 +203,8 @@ class Workflow(BaseModel):
                                 result[key] = None
                             else:
                                 result[key] = value
+                    elif isinstance(trigger_dict, str):
+                        result[trigger_dict] = None
                 elif isinstance(trigger, str):
                     result[trigger] = None
             return result
