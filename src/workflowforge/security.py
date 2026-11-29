@@ -200,11 +200,9 @@ class _Scan:
         previous = ""
         segment: list[tuple[str, str]] = []
         position = 0
-        checkpoint = len(self.findings)
         while position < len(script):
             match = _SHELL_WORD.match(script, position)
             if match is None:
-                del self.findings[checkpoint:]
                 return
             position = match.end()
             if match.lastgroup == "comment":
@@ -221,7 +219,6 @@ class _Scan:
                 try:
                     decoded = " ".join(shlex.split(raw))
                 except ValueError:
-                    del self.findings[checkpoint:]
                     return
                 segment.append((decoded, raw))
         command = self._shell_segment(segment, location)
