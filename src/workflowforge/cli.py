@@ -1,7 +1,10 @@
 """Compile trusted Python pipeline definitions from the command line."""
 
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+import importlib
 import logging
 from pathlib import Path
 import runpy
@@ -33,10 +36,47 @@ class Compilation:
     content: str
 
 
+@contextmanager
+def _local_imports(folder: Path) -> Iterator[None]:
+    """Temporarily isolate modules belonging to the source directory."""
+    original_path = sys.path[:]
+    original_modules = sys.modules.copy()
+    local_names = (
+        {
+            entry.stem if entry.is_file() else entry.name
+            for entry in folder.iterdir()
+            if entry.is_dir() or entry.suffix == ".py"
+        }
+        - {"workflowforge"}
+        - sys.stdlib_module_names
+    )
+
+    def is_local(name: str) -> bool:
+        return name.partition(".")[0] in local_names
+
+    for name in tuple(sys.modules):
+        if is_local(name):
+            del sys.modules[name]
+    sys.path.insert(0, str(folder))
+    importlib.invalidate_caches()
+    try:
+        yield
+    finally:
+        for name in tuple(sys.modules):
+            if is_local(name):
+                del sys.modules[name]
+        sys.modules.update(
+            (name, module)
+            for name, module in original_modules.items()
+            if is_local(name)
+        )
+        sys.path[:] = original_path
+        importlib.invalidate_caches()
+
+
 def _load(source: Path) -> Pipeline:
     """Load an explicit pipeline or zero-argument build_pipeline factory."""
-    sys.path.insert(0, str(source.parent))
-    try:
+    with _local_imports(source.parent):
         namespace = runpy.run_path(str(source))
         factory = namespace.get("build_pipeline")
         if factory is not None:
@@ -57,8 +97,6 @@ def _load(source: Path) -> Pipeline:
         if not isinstance(model, PIPELINE_TYPES):
             raise ValueError("expected a WorkflowForge pipeline model")
         return model
-    finally:
-        sys.path.pop(0)
 
 
 def _sources(path: Path, recursive: bool) -> list[Path]:

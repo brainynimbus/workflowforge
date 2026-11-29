@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import types
 from unittest.mock import patch
 
 import pytest
@@ -167,3 +168,37 @@ def test_module_entrypoint(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert source.with_suffix(".yml").exists()
+
+
+@pytest.mark.parametrize("package", [False, True])
+def test_recursive_compile_isolates_same_named_helpers(tmp_path, package):
+    for label in ("first", "second"):
+        folder = tmp_path / label
+        folder.mkdir()
+        helper = folder / "_shared_helper.py"
+        if package:
+            helper = folder / "_shared_helper" / "__init__.py"
+            helper.parent.mkdir()
+        helper.write_text(GITHUB.replace('name="CI"', f'name="{label}"'))
+        (folder / "ci.py").write_text("from _shared_helper import build_pipeline\n")
+    assert main(["compile", str(tmp_path), "--recursive"]) == 0
+    for label in ("first", "second"):
+        result = yaml.safe_load((tmp_path / label / "ci.yml").read_text())
+        assert result["name"] == label
+    assert "_shared_helper" not in sys.modules
+
+
+def test_local_imports_restore_cached_modules_on_failure(tmp_path, monkeypatch):
+    original = types.ModuleType("_cached_helper")
+    monkeypatch.setitem(sys.modules, "_cached_helper", original)
+    (tmp_path / "_cached_helper.py").write_text("value = 'local'")
+    source = tmp_path / "broken.py"
+    source.write_text(
+        "import _cached_helper\n"
+        "assert _cached_helper.value == 'local'\n"
+        "raise RuntimeError('intentional failure')\n"
+    )
+    original_path = sys.path[:]
+    assert main(["compile", str(source)]) == 1
+    assert sys.modules["_cached_helper"] is original
+    assert sys.path == original_path
