@@ -9,6 +9,7 @@ from typing import Any, Literal
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from .codebuild_validation import validate_codebuild_extensions
 from .pinning import capture_pinning_diagnostics
 from .schema_validation import validate_github_actions_schema
 from .security import capture_security_diagnostics
@@ -171,6 +172,8 @@ def _azure(data: dict[str, Any], checks: _Checks) -> None:
 
 
 def _codebuild(data: dict[str, Any], checks: _Checks) -> None:
+    for location, message in validate_codebuild_extensions(data):
+        checks.error("CODEBUILD_SCHEMA", location, message)
     if str(data.get("version")) not in ("0.1", "0.2"):
         checks.error(
             "INVALID_VERSION", "version", "Expected buildspec version 0.1 or 0.2"

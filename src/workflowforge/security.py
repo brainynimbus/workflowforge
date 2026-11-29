@@ -470,6 +470,29 @@ def _azure(data: dict[str, Any], scan: _Scan) -> None:
 
 def _codebuild(data: dict[str, Any], scan: _Scan) -> None:
     scan.variables((data.get("env") or {}).get("variables"), "env.variables")
+    batch = data.get("batch", {})
+    for mode in ("build-list", "build-graph"):
+        for index, task in enumerate(batch.get(mode, [])):
+            path = f"batch.{mode}[{index}].env"
+            env = task.get("env", {})
+            scan.variables(env.get("variables"), f"{path}.variables")
+            if env.get("privileged-mode") is True:
+                scan.add("SEC005", f"{path}.privileged-mode")
+    matrix = batch.get("build-matrix", {})
+    static = matrix.get("static", {}).get("env", {})
+    if static.get("privileged-mode") is True:
+        scan.add("SEC005", "batch.build-matrix.static.env.privileged-mode")
+    variables = matrix.get("dynamic", {}).get("env", {}).get("variables", {})
+    for name, values in variables.items():
+        for index, value in enumerate(values):
+            scan.credential(
+                name, value, f"batch.build-matrix.dynamic.env.variables.{name}[{index}]"
+            )
+            if str(value).lower() in _TLS_ENV.get(name, set()):
+                scan.add(
+                    "SEC007",
+                    f"batch.build-matrix.dynamic.env.variables.{name}[{index}]",
+                )
     for phase, config in data.get("phases", {}).items():
         for field in ("commands", "finally"):
             for index, command in enumerate(config.get(field, [])):
