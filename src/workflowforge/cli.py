@@ -10,6 +10,7 @@ from pathlib import Path
 import runpy
 import shutil
 import sys
+from types import ModuleType
 import warnings
 
 from . import __version__
@@ -39,6 +40,7 @@ class Compilation:
 @contextmanager
 def _local_imports(folder: Path) -> Iterator[None]:
     """Temporarily isolate modules belonging to the source directory."""
+    folder = folder.resolve()
     original_path = sys.path[:]
     original_modules = sys.modules.copy()
     local_names = {
@@ -47,29 +49,48 @@ def _local_imports(folder: Path) -> Iterator[None]:
         if entry.is_dir() or entry.suffix == ".py"
     } - {"workflowforge"}
 
-    def is_local(name: str) -> bool:
-        root = name.partition(".")[0]
-        # Preserve previously loaded standard-library modules.
-        return root in local_names and (
-            root not in sys.stdlib_module_names or root not in original_modules
+    def from_source(module: ModuleType | None) -> bool:
+        if module is None:
+            return False
+        spec = getattr(module, "__spec__", None)
+        origin = getattr(spec, "origin", None) or getattr(module, "__file__", None)
+        if origin and origin not in ("built-in", "frozen"):
+            return Path(origin).resolve().is_relative_to(folder)
+        locations = getattr(spec, "submodule_search_locations", None)
+        return (
+            locations is not None
+            and bool(locations)
+            and all(
+                Path(location).resolve().is_relative_to(folder)
+                for location in locations
+            )
         )
 
-    for name in tuple(sys.modules):
-        if is_local(name):
-            del sys.modules[name]
+    def shadows_local(name: str) -> bool:
+        root = name.partition(".")[0]
+        return root in local_names and (
+            root not in sys.stdlib_module_names
+            or from_source(original_modules.get(root))
+        )
+
+    displaced = {
+        name: module for name, module in original_modules.items() if shadows_local(name)
+    }
+    for name in displaced:
+        del sys.modules[name]
     sys.path.insert(0, str(folder))
     importlib.invalidate_caches()
     try:
         yield
     finally:
-        for name in tuple(sys.modules):
-            if is_local(name):
+        for name, module in tuple(sys.modules.items()):
+            if name in displaced or (
+                name.partition(".")[0] != "workflowforge"
+                and from_source(module)
+                and original_modules.get(name) is not module
+            ):
                 del sys.modules[name]
-        sys.modules.update(
-            (name, module)
-            for name, module in original_modules.items()
-            if is_local(name)
-        )
+        sys.modules.update(displaced)
         sys.path[:] = original_path
         importlib.invalidate_caches()
 
