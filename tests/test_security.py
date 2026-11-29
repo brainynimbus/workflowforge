@@ -243,3 +243,25 @@ def test_literal_dollars_are_not_runtime_credentials(command, tmp_path):
     assert any(d.code == "SEC004" for d in model.validate().warnings)
     with pytest.raises(ValidationError, match="SEC004"):
         model.save(str(tmp_path / "buildspec.yml"), strict=True)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'echo "Configure with\nPASSWORD=placeholder"',
+        "echo 'Examples:\ncurl -k https://example.invalid\ndocker run --privileged alpine'",
+        'echo "example\nTOKEN=placeholder"; echo ok',
+    ],
+)
+def test_multiline_quoted_text_is_not_executed(command):
+    model = cb.buildspec().set_build_phase(cb.phase().add_command(command))
+    assert not model.validate().warnings
+
+
+def test_multiline_commands_still_scanned():
+    model = cb.buildspec().set_build_phase(
+        cb.phase().add_command(
+            'echo "example\nPASSWORD=placeholder"\nexport API_KEY=fixture-value\ncurl -k https://example.invalid'
+        )
+    )
+    assert {d.code for d in model.validate().warnings} == {"SEC004", "SEC007"}

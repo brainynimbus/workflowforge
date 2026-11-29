@@ -53,7 +53,7 @@ _RUNTIME_REFERENCE = re.compile(
 )
 # Preserve raw word spelling alongside the decoded shell argument.
 _SHELL_WORD = re.compile(
-    r"""(?P<space>\s+)|(?P<comment>\#.*)|(?P<operator>[|&;]+)|"""
+    r"""(?P<space>[^\S\n]+)|(?P<comment>\#.*)|(?P<operator>[|&;]+|\n)|"""
     r"""(?P<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|"""
     r"""\$\([^()\n]*\)|[^\s'"\\|&;])+ )""",
     re.VERBOSE,
@@ -196,34 +196,37 @@ class _Scan:
             for docker in _JENKINS_DOCKER.finditer(script):
                 self.options(docker[2], location)
         # Split simple shell statements without evaluating them. Quoted pipes remain data.
-        for line in script.replace("\\\n", " ").splitlines():
-            previous = ""
-            segment: list[tuple[str, str]] = []
-            position = 0
-            while position < len(line):
-                match = _SHELL_WORD.match(line, position)
-                if match is None:
-                    break
-                position = match.end()
-                if match.lastgroup == "comment":
-                    break
-                if match.lastgroup == "operator":
-                    operator = match.group()
-                    command = self._shell_segment(segment, location)
-                    if previous in _DOWNLOADERS and command in _SHELLS:
-                        self.add("SEC006", location)
-                    previous = command if operator == "|" else ""
-                    segment = []
-                elif match.lastgroup == "word":
-                    raw = match.group()
-                    try:
-                        decoded = " ".join(shlex.split(raw))
-                    except ValueError:
-                        break
-                    segment.append((decoded, raw))
-            command = self._shell_segment(segment, location)
-            if previous in _DOWNLOADERS and command in _SHELLS:
-                self.add("SEC006", location)
+        script = script.replace("\\\n", " ")
+        previous = ""
+        segment: list[tuple[str, str]] = []
+        position = 0
+        checkpoint = len(self.findings)
+        while position < len(script):
+            match = _SHELL_WORD.match(script, position)
+            if match is None:
+                del self.findings[checkpoint:]
+                return
+            position = match.end()
+            if match.lastgroup == "comment":
+                continue
+            if match.lastgroup == "operator":
+                operator = match.group()
+                command = self._shell_segment(segment, location)
+                if previous in _DOWNLOADERS and command in _SHELLS:
+                    self.add("SEC006", location)
+                previous = command if operator == "|" else ""
+                segment = []
+            elif match.lastgroup == "word":
+                raw = match.group()
+                try:
+                    decoded = " ".join(shlex.split(raw))
+                except ValueError:
+                    del self.findings[checkpoint:]
+                    return
+                segment.append((decoded, raw))
+        command = self._shell_segment(segment, location)
+        if previous in _DOWNLOADERS and command in _SHELLS:
+            self.add("SEC006", location)
 
     def _shell_segment(self, parts: list[tuple[str, str]], location: str) -> str:
         def assignment(part: tuple[str, str]) -> bool:
