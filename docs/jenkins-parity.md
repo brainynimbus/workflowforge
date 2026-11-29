@@ -72,7 +72,7 @@ validation rules are implemented.
 Use `JenkinsPipeline`, `JenkinsStage`, `JenkinsAgent`, `JenkinsOptions`,
 `JenkinsTriggers`, `JenkinsParameter`, `JenkinsWhen`, `JenkinsInput` and
 `JenkinsMatrix` through `workflowforge.jenkins_platform`. The
-[declarative matrix example](../examples/jenkins/declarative_matrix.py) combines
+[declarative matrix example](../examples/jenkins/matrix/declarative_matrix.py) combines
 matrix stages, triggers and an approval. Existing factory functions and
 string steps are retained. Legacy parallel mapping keys remain the native
 stage names, now emitted as declarative stage blocks. A pipeline description
