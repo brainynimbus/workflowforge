@@ -96,7 +96,7 @@ collisions between planned outputs and symbolic-link outputs are rejected.
 | ------------------- | ----------------------------------------------------------------------------------- |
 | `--recursive`       | Include subdirectories; skip hidden and underscore-prefixed paths.                  |
 | `--output-dir PATH` | Write outputs below the specified directory.                                        |
-| `--strict`          | Fail on pinning warnings and supported structural validation errors.                |
+| `--strict`          | Fail on validation errors and pinning/security warnings.                            |
 | `--dry-run`         | Print rendered pipeline contents without compiler-generated files or scans.         |
 | `--readme`          | Generate a deterministic README next to each output.                                |
 | `--diagram`         | Generate a diagram for GitHub Actions, Jenkins and CodeBuild; Graphviz is optional. |
@@ -104,10 +104,8 @@ collisions between planned outputs and symbolic-link outputs are rejected.
 | `--verbose`         | Enable DEBUG logging.                                                               |
 
 Use `workflowforge compile --help` for the available options. Without
-`--strict`, structural diagnostics and pinning warnings are advisory; execution
-and output errors still return a nonzero exit code. Validation is limited to the
-existing GitHub Actions schema, YAML syntax and basic job/stage/phase checks;
-it does not guarantee acceptance by the remote CI provider.
+`--strict`, structural diagnostics and pinning/security warnings are advisory; execution
+and output errors still return a nonzero exit code. Validation is offline and does not guarantee acceptance by the remote CI provider.
 
 **Trust boundary:** compilation executes Python source, including top-level
 statements and the factory. It is not a sandbox. Only compile trusted files.
@@ -146,7 +144,7 @@ indicate invalid structure; warnings include mutable dependency references.
 Use `pipeline.save("pipeline.yml", strict=True)` (or the appropriate output
 filename for the provider) to reject invalid output before writing a file.
 The CLI uses the same engine with `workflowforge compile --strict`.
-Normal library saves retain their previous advisory behavior.
+Normal library saves remain advisory.
 
 Validation covers supported model fields and generated YAML syntax,
 GitHub job dependencies and cycles, Azure identifiers and matrix names,
@@ -157,6 +155,35 @@ provider's native validator.
 For Pydantic model construction use `Model.model_validate(data)`;
 the deprecated Pydantic `Model.validate(data)` name is now reserved for
 instance-level pipeline validation.
+
+## Preventive security checks
+
+WorkflowForge checks supported pipeline models offline and reports these
+advisory diagnostics in `validate().warnings`, the CLI logs and generated
+YAML/Jenkinsfile header comments. Direct serialization also emits
+`workflowforge.SecurityWarning`. Strict saves and compilation reject findings.
+
+| Code   | Check                                                                                                |
+| ------ | ---------------------------------------------------------------------------------------------------- |
+| SEC001 | GitHub Actions write-all or at least three write permissions other than id-token                     |
+| SEC002 | GitHub pull_request_target with explicit PR head checkout expressions                                |
+| SEC003 | Direct interpolation of recognized untrusted GitHub/Azure inputs or Jenkins Groovy shell expressions |
+| SEC004 | Literal values in credential-like fields and shell variable assignments                              |
+| SEC005 | Explicit privileged Docker/Podman commands, GitHub container options, Jenkins Docker inside options  |
+| SEC006 | Direct curl/wget-to-shell pipelines                                                                  |
+| SEC007 | Recognized curl, wget, Git and environment TLS verification bypasses                                 |
+
+The checks do not execute scripts, resolve expressions, query external systems,
+or scan arbitrary source files. Recognized shell runtime substitutions and composed variable references are
+not treated as entirely literal credentials. Credential references and managed secret
+mappings are exempt where recognized. Diagnostics do not print credential
+values. The source pipeline itself is not redacted or rewritten.
+
+These are conservative, syntax-based heuristics, not a complete vulnerability
+scanner or shell parser. They can miss indirect commands, aliases, multiline
+constructs and other obfuscation, or report legitimate high-privilege use.
+Review findings in context and combine them with native CI controls and
+dedicated security scanners.
 
 ## Workflow documentation
 

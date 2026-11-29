@@ -15,6 +15,7 @@ from .pinning import (
     pinning_comments,
 )
 from .pipeline_validation import render_validated, ValidationResult
+from .security import security_comments
 from .visualization import visualizer
 
 logger = logging.getLogger(__name__)
@@ -141,6 +142,7 @@ class JenkinsPipeline(BaseModel):
 
         # WorkflowForge comment
         lines.append("// Do not modify - Generated with WorkflowForge")
+        lines.extend(security_comments("jenkins", self.model_dump(), "//"))
         lines.append("")
 
         # Libraries (before pipeline block)

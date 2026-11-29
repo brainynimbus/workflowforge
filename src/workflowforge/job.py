@@ -1,6 +1,6 @@
 """Definición de Jobs para workflows de GitHub Actions."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -33,7 +33,9 @@ class Job(BaseModel):
     )
     services: dict[str, Any] | None = Field(None, description="Servicios del job")
     outputs: dict[str, str] | None = Field(None, description="Outputs del job")
-    permissions: dict[str, str] | None = Field(None, description="Permisos del job")
+    permissions: dict[str, str] | Literal["read-all", "write-all"] | None = Field(
+        None, description="Permisos del job"
+    )
 
     def add_step(self, step: Step) -> "Job":
         """Add a step to the job."""
