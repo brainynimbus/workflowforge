@@ -221,3 +221,23 @@ def test_recursive_compile_cleans_new_stdlib_named_helpers(tmp_path, monkeypatch
         assert main(["compile", str(folder / "ci.py")]) == 0
         assert yaml.safe_load((folder / "ci.yml").read_text())["name"] == label
         assert name not in sys.modules
+
+
+def test_preserve_genuine_stdlib_import_with_local_data_directory(tmp_path):
+    (tmp_path / "statistics").mkdir()
+    source = tmp_path / "ci.py"
+    source.write_text("import statistics\n" + GITHUB)
+    code = """
+import sys
+from workflowforge.cli import main
+sys.modules.pop("statistics", None)
+assert main(["compile", sys.argv[1]]) == 0
+assert "statistics" in sys.modules
+original = sys.modules["statistics"]
+import statistics
+assert statistics is original
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(source)], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
