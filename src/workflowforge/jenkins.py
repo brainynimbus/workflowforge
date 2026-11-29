@@ -8,57 +8,45 @@ from pydantic import BaseModel, Field
 
 from .documentation import generate_workflow_readme
 from .generated_header import generated_header
-from .pinning import (
-    check_image,
-    check_jenkins_step,
-    check_library,
-    collect_pinning_diagnostics,
-    pinning_comments,
+from .jenkins_declarative import (
+    groovy,
 )
+from .jenkins_declarative import JenkinsAgent as JenkinsAgent
+from .jenkins_declarative import JenkinsAxis as JenkinsAxis
+from .jenkins_declarative import JenkinsCondition as JenkinsCondition
+from .jenkins_declarative import JenkinsCredential as JenkinsCredential
+from .jenkins_declarative import JenkinsDiscarder as JenkinsDiscarder
+from .jenkins_declarative import JenkinsDocker as JenkinsDocker
+from .jenkins_declarative import JenkinsDockerfile as JenkinsDockerfile
+from .jenkins_declarative import JenkinsExclude as JenkinsExclude
+from .jenkins_declarative import JenkinsExcludeAxis as JenkinsExcludeAxis
+from .jenkins_declarative import JenkinsInput as JenkinsInput
+from .jenkins_declarative import JenkinsKubernetes as JenkinsKubernetes
+from .jenkins_declarative import JenkinsMatrix as JenkinsMatrix
+from .jenkins_declarative import JenkinsNode as JenkinsNode
+from .jenkins_declarative import JenkinsOptions as JenkinsOptions
+from .jenkins_declarative import JenkinsParameter as JenkinsParameter
+from .jenkins_declarative import JenkinsStage as JenkinsStage
+from .jenkins_declarative import JenkinsTimeout as JenkinsTimeout
+from .jenkins_declarative import JenkinsTriggers as JenkinsTriggers
+from .jenkins_declarative import JenkinsUpstream as JenkinsUpstream
+from .jenkins_declarative import JenkinsWhen as JenkinsWhen
+from .jenkins_render import (
+    agent_lines,
+    block,
+    environment_lines,
+    option_lines,
+    parameter_line,
+    post_lines,
+    stage_group,
+    tools_lines,
+)
+from .pinning import check_library, collect_pinning_diagnostics, pinning_comments
 from .pipeline_validation import render_validated, ValidationResult
 from .security import security_comments
 from .visualization import visualizer
 
 logger = logging.getLogger(__name__)
-
-
-class JenkinsStage(BaseModel):
-    """Represents a Jenkins pipeline stage."""
-
-    name: str = Field(..., description="Stage name")
-    steps: list[str] = Field(default_factory=list, description="Stage steps")
-    when: str | None = Field(None, description="When condition")
-    parallel: dict[str, "JenkinsStage"] | None = Field(
-        None, description="Parallel stages"
-    )
-
-    def add_step(self, step: str) -> "JenkinsStage":
-        """Add a step to the stage."""
-        self.steps.append(step)
-        return self
-
-    def set_when(self, condition: str) -> "JenkinsStage":
-        """Set when condition."""
-        self.when = condition
-        return self
-
-
-class JenkinsAgent(BaseModel):
-    """Represents Jenkins agent configuration."""
-
-    label: str | None = Field(None, description="Agent label")
-    docker: str | None = Field(None, description="Docker image")
-    any: bool | None = Field(None, description="Any available agent")
-
-    def to_dict(self) -> str | dict[str, Any]:
-        """Convert to Jenkinsfile format."""
-        if self.any:
-            return "any"
-        if self.docker:
-            return {"docker": self.docker}
-        if self.label:
-            return {"label": self.label}
-        return "any"
 
 
 class JenkinsPipeline(BaseModel):
@@ -70,15 +58,19 @@ class JenkinsPipeline(BaseModel):
     stages: list[JenkinsStage] = Field(
         default_factory=list, description="Pipeline stages"
     )
-    environment: dict[str, str] | None = Field(
+    environment: dict[str, str | JenkinsCredential] | None = Field(
         None, description="Environment variables"
     )
     tools: dict[str, str] | None = Field(None, description="Tools configuration")
-    options: list[str] | None = Field(None, description="Pipeline options")
-    triggers: list[str] | None = Field(None, description="Pipeline triggers")
+    options: list[str] | JenkinsOptions | None = Field(
+        None, description="Pipeline options"
+    )
+    triggers: list[str] | JenkinsTriggers | None = Field(
+        None, description="Pipeline triggers"
+    )
     post: dict[str, list[str]] | None = Field(None, description="Post actions")
     libraries: list[str] | None = Field(None, description="Shared libraries")
-    parameters: list[dict[str, Any]] | None = Field(
+    parameters: list[dict[str, Any] | JenkinsParameter] | None = Field(
         None, description="Pipeline parameters"
     )
     description: str | None = Field(None, description="Pipeline description")
@@ -93,7 +85,7 @@ class JenkinsPipeline(BaseModel):
         self.agent = agent
         return self
 
-    def set_env(self, key: str, value: str) -> "JenkinsPipeline":
+    def set_env(self, key: str, value: str | JenkinsCredential) -> "JenkinsPipeline":
         """Set environment variable."""
         if self.environment is None:
             self.environment = {}
@@ -138,157 +130,55 @@ class JenkinsPipeline(BaseModel):
         return self
 
     def to_jenkinsfile(self) -> str:
-        """Convert to Jenkinsfile format."""
-        lines = []
-
-        # WorkflowForge comment
-        lines.extend(generated_header("//"))
-        lines.extend(security_comments("jenkins", self.model_dump(), "//"))
-        lines.append("")
-
-        # Libraries (before pipeline block)
+        """Render native Declarative Pipeline syntax."""
+        lines = [
+            *generated_header("//"),
+            *security_comments("jenkins", self.model_dump(), "//"),
+            "",
+        ]
+        for index, library in enumerate(self.libraries or [], 1):
+            with collect_pinning_diagnostics() as messages:
+                check_library(library, f"Jenkins libraries[{index}]")
+            lines.extend(pinning_comments(messages, "//"))
+            lines.append(f"@Library({groovy(library)}) _")
         if self.libraries:
-            for index, library in enumerate(self.libraries, 1):
-                with collect_pinning_diagnostics() as messages:
-                    check_library(library, f"Jenkins libraries[{index}]")
-                lines.extend(pinning_comments(messages, "//"))
-                lines.append(f"@Library('{library}') _")
             lines.append("")
-
         lines.append("pipeline {")
-
-        # Description (if set)
         if self.description:
-            lines.append(f"    description '{self.description}'")
-
-        # Agent
-        agent_config = self.agent.to_dict()
-        if isinstance(agent_config, str):
-            lines.append(f"    agent {agent_config}")
-        else:
-            lines.append("    agent {")
-            for key, value in agent_config.items():
-                if key == "docker":
-                    with collect_pinning_diagnostics() as messages:
-                        check_image(value, "Jenkins agent.docker")
-                    lines.extend(
-                        "        " + line for line in pinning_comments(messages, "//")
-                    )
-                lines.append(f"        {key} '{value}'")
-            lines.append("    }")
-
-        # Parameters
+            # A job description is not a Declarative Pipeline directive.
+            lines.append(f"    // description {groovy(self.description)}")
+        indent = "    "
+        lines.extend(agent_lines(self.agent, indent, "Jenkins agent"))
         if self.parameters:
-            lines.append("    parameters {")
-            for param in self.parameters:
-                param_line = f"        {param['type']}("
-                param_line += f"name: '{param['name']}'"
-                for key, value in param.items():
-                    if key not in ["type", "name"]:
-                        if isinstance(value, str):
-                            param_line += f", {key}: '{value}'"
-                        else:
-                            param_line += f", {key}: {value}"
-                param_line += ")"
-                lines.append(param_line)
-            lines.append("    }")
-
-        # Environment
-        if self.environment:
-            lines.append("    environment {")
-            for key, value in self.environment.items():
-                lines.append(f"        {key} = '{value}'")
-            lines.append("    }")
-
-        # Tools
-        if self.tools:
-            lines.append("    tools {")
-            for name, version in self.tools.items():
-                lines.append(f"        {name} '{version}'")
-            lines.append("    }")
-
-        # Options
-        if self.options:
-            lines.append("    options {")
-            for option in self.options:
-                lines.append(f"        {option}")
-            lines.append("    }")
-
-        # Triggers
-        if self.triggers:
-            lines.append("    triggers {")
-            for trigger in self.triggers:
-                lines.append(f"        {trigger}")
-            lines.append("    }")
-
-        # Stages
-        lines.append("    stages {")
-        for stage in self.stages:
-            lines.extend(self._format_stage(stage, 2))
-        lines.append("    }")
-
-        # Post
-        if self.post:
-            lines.append("    post {")
-            for condition, actions in self.post.items():
-                lines.append(f"        {condition} {{")
-                for index, action in enumerate(actions, 1):
-                    with collect_pinning_diagnostics() as messages:
-                        check_jenkins_step(action, f"Jenkins post.{condition}[{index}]")
-                    lines.extend(
-                        "            " + line
-                        for line in pinning_comments(messages, "//")
-                    )
-                    lines.append(f"            {action}")
-                lines.append("        }")
-            lines.append("    }")
-
-        lines.append("}")
-        return "\n".join(lines) + "\n"
-
-    def _format_stage(self, stage: JenkinsStage, indent: int) -> list[str]:
-        """Format a stage for Jenkinsfile."""
-        prefix = "    " * indent
-        lines = [f"{prefix}stage('{stage.name}') {{"]
-
-        if stage.when:
-            lines.append(f"{prefix}    when {{ {stage.when} }}")
-
-        if stage.parallel:
-            lines.append(f"{prefix}    parallel {{")
-            for name, parallel_stage in stage.parallel.items():
-                lines.append(f"{prefix}        '{name}': {{")
-                lines.append(f"{prefix}            steps {{")
-                for index, step in enumerate(parallel_stage.steps, 1):
-                    with collect_pinning_diagnostics() as messages:
-                        check_jenkins_step(
-                            step,
-                            f"Jenkins stages.{stage.name}.parallel.{name}.steps[{index}]",
-                        )
-                    lines.extend(
-                        f"{prefix}                {line}"
-                        for line in pinning_comments(messages, "//")
-                    )
-                    lines.append(f"{prefix}                {step}")
-                lines.append(f"{prefix}            }}")
-                lines.append(f"{prefix}        }}")
-            lines.append(f"{prefix}    }}")
-        else:
-            lines.append(f"{prefix}    steps {{")
-            for index, step in enumerate(stage.steps, 1):
-                with collect_pinning_diagnostics() as messages:
-                    check_jenkins_step(
-                        step, f"Jenkins stages.{stage.name}.steps[{index}]"
-                    )
-                lines.extend(
-                    f"{prefix}        {line}"
-                    for line in pinning_comments(messages, "//")
+            lines.extend(
+                block(
+                    "parameters",
+                    [
+                        f"{indent}    {parameter_line(param)}"
+                        for param in self.parameters
+                    ],
+                    indent,
                 )
-                lines.append(f"{prefix}        {step}")
-            lines.append(f"{prefix}    }}")
-
-        lines.append(f"{prefix}}}")
-        return lines
+            )
+        if self.environment:
+            lines.extend(environment_lines(self.environment, indent))
+        if self.tools:
+            lines.extend(tools_lines(self.tools, indent))
+        if self.options:
+            lines.extend(option_lines(self.options, indent))
+        if self.triggers:
+            entries = (
+                self.triggers.render()
+                if isinstance(self.triggers, JenkinsTriggers)
+                else self.triggers
+            )
+            lines.extend(
+                block("triggers", [f"{indent}    {entry}" for entry in entries], indent)
+            )
+        lines.extend(stage_group("stages", self.stages, indent, "Jenkins stages"))
+        if self.post:
+            lines.extend(post_lines(self.post, indent, "Jenkins post"))
+        return "\n".join([*lines, "}"]) + "\n"
 
     def generate_readme(self) -> str:
         """Generate deterministic README documentation."""
@@ -359,7 +249,7 @@ def agent_any() -> JenkinsAgent:
     return JenkinsAgent(any=True)
 
 
-def agent_docker(image: str) -> JenkinsAgent:
+def agent_docker(image: str | JenkinsDocker) -> JenkinsAgent:
     """Create docker agent."""
     return JenkinsAgent(docker=image)
 
@@ -367,6 +257,11 @@ def agent_docker(image: str) -> JenkinsAgent:
 def agent_label(label: str) -> JenkinsAgent:
     """Create label agent."""
     return JenkinsAgent(label=label)
+
+
+def agent_none() -> JenkinsAgent:
+    """Create a pipeline without a global agent."""
+    return JenkinsAgent(none=True)
 
 
 def stage(name: str) -> JenkinsStage:

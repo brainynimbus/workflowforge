@@ -8,6 +8,8 @@
 
 [AWS CodeBuild parity and typed buildspec reference](docs/codebuild-parity.md)
 
+[Jenkins Declarative Pipeline parity and typed directives reference](docs/jenkins-parity.md)
+
 ## 📊 Project Status
 
 [![License: AGPL-3.0][license-badge]][license-url]
@@ -317,13 +319,17 @@ pipeline.set_agent(jenkins_platform.agent_docker("maven:3.9.3-eclipse-temurin-17
 
 # Add stages
 build_stage = jenkins_platform.stage("Build")
-build_stage.add_step("mvn clean compile")
+build_stage.add_step("sh 'mvn clean compile'")
 pipeline.add_stage(build_stage)
 
 # Generate Jenkinsfile with diagram
 pipeline.save("Jenkinsfile", generate_diagram=True)
 # Creates: Jenkinsfile + jenkins_pipeline.png
 ```
+
+For typed agents, stage directives, sequential and parallel stages, matrix
+axes and exclusions, and offline validation, see the
+[Jenkins parity inventory](docs/jenkins-parity.md).
 
 ### AWS CodeBuild BuildSpec Usage
 

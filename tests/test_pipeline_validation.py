@@ -139,6 +139,7 @@ def test_jenkins_invalid_structure():
     pipeline.add_stage(jenkins.stage("Build"))
     stage = jenkins.stage("").add_step("echo ok")
     child = jenkins.stage("Child").set_when("branch 'main'")
+    child.parallel = {"nested": jenkins.stage("Nested").add_step("echo ok")}
     stage.parallel = {"": child}
     pipeline.add_stage(stage)
     pipeline.add_stage(jenkins.stage("Blank").add_step(" "))
