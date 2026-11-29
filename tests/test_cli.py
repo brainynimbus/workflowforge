@@ -264,3 +264,23 @@ assert _installed_dependency is original
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_recursive_compile_isolates_helpers_on_added_search_paths(tmp_path):
+    for label in ("first", "second"):
+        folder = tmp_path / label
+        helper = folder / "_lib"
+        helper.mkdir(parents=True)
+        (helper / "_nested_helper.py").write_text(
+            GITHUB.replace('name="CI"', f'name="{label}"')
+        )
+        (folder / "ci.py").write_text(
+            "import sys\nfrom pathlib import Path\n"
+            "sys.path.insert(0, str(Path(__file__).parent / '_lib'))\n"
+            "from _nested_helper import build_pipeline\n"
+        )
+    assert main(["compile", str(tmp_path), "--recursive"]) == 0
+    for label in ("first", "second"):
+        result = yaml.safe_load((tmp_path / label / "ci.yml").read_text())
+        assert result["name"] == label
+    assert "_nested_helper" not in sys.modules
