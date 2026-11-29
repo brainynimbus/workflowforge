@@ -7,6 +7,161 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v2.0.0 (2026-11-29)
+
+### Bug Fixes
+
+- **ci**: Provision markdown tooling and clarify Python matrix migration
+  ([#11](https://github.com/brainynimbus/workflowforge/pull/11),
+  [`3eabdd7`](https://github.com/brainynimbus/workflowforge/commit/3eabdd7f83fd311e908374818ab101ba29fd8544))
+
+- **ci**: Serialize Markdown hooks and align formatting rules
+  ([#11](https://github.com/brainynimbus/workflowforge/pull/11),
+  [`3eabdd7`](https://github.com/brainynimbus/workflowforge/commit/3eabdd7f83fd311e908374818ab101ba29fd8544))
+
+- **cli**: Clean newly imported standard-library-named helpers
+  ([`82ef4b9`](https://github.com/brainynimbus/workflowforge/commit/82ef4b997613c7aade62adc18a80f83500a2255a))
+
+- **cli**: Isolate helpers on source-local search paths
+  ([`ccfd2d9`](https://github.com/brainynimbus/workflowforge/commit/ccfd2d96c0192c6e2c68be5575d616d59e3569c5))
+
+- **cli**: Isolate source-local imports between pipeline definitions
+  ([`1372ddf`](https://github.com/brainynimbus/workflowforge/commit/1372ddfe5f6cd52011fdb73917b4d6d2b05adefb))
+
+- **cli**: Preserve dependencies outside source import roots
+  ([`6a01e8c`](https://github.com/brainynimbus/workflowforge/commit/6a01e8c1b4cb2279fd789d09c4849c9aa9190968))
+
+- **cli**: Preserve genuine imports by module origin
+  ([`f248482`](https://github.com/brainynimbus/workflowforge/commit/f24848230a55561979944c3909ab000126e8f010))
+
+- **codebuild**: Serialize legacy buildspec environment keys
+  ([`a8fdd3b`](https://github.com/brainynimbus/workflowforge/commit/a8fdd3b55b7ed12395423cf3cba2034f5075f18d))
+
+- **github-actions**: Support GitHub Models token permission
+  ([`065bec6`](https://github.com/brainynimbus/workflowforge/commit/065bec66d09aeb16e18d024674416431d5e05854))
+
+- **logging**: Enable operational messages by default
+  ([#18](https://github.com/brainynimbus/workflowforge/pull/18),
+  [`407bc98`](https://github.com/brainynimbus/workflowforge/commit/407bc989dbd36a974b67b0217f5bb6d8dcc4da03))
+
+- **security**: Distinguish executable heredocs and pipeline references
+  ([`3ab96ed`](https://github.com/brainynimbus/workflowforge/commit/3ab96edd11494fd0be5336ea3a4fc21d15a7d173))
+
+- **security**: Harden dependencies and publishing workflows
+  ([#11](https://github.com/brainynimbus/workflowforge/pull/11),
+  [`3eabdd7`](https://github.com/brainynimbus/workflowforge/commit/3eabdd7f83fd311e908374818ab101ba29fd8544))
+
+- **security**: Preserve multiline shell quote context
+  ([`013bdbf`](https://github.com/brainynimbus/workflowforge/commit/013bdbf2d8cb2a31063e5ad542321da656f85e23))
+
+- **security**: Preserve shell quoting for credential detection
+  ([`9fd332d`](https://github.com/brainynimbus/workflowforge/commit/9fd332d90f4c4da4059cd70a0bf58b83fe62c2ba))
+
+- **security**: Recognize runtime credential assignments
+  ([`4bd4f8e`](https://github.com/brainynimbus/workflowforge/commit/4bd4f8e1f81b58c1d12f05d3bc556f15e7870535))
+
+- **security**: Recognize shell heredoc boundaries
+  ([`af99b5a`](https://github.com/brainynimbus/workflowforge/commit/af99b5a94ab5ceec5e557e95c38da88f6aaab539))
+
+- **security**: Retain diagnostics from completed shell statements
+  ([`a978b41`](https://github.com/brainynimbus/workflowforge/commit/a978b41bbf632c605b42e5ec35f3ad1aabf118ea))
+
+### Chores
+
+- **deps**: Update pinned GitHub Actions across workflows and templates
+  ([#20](https://github.com/brainynimbus/workflowforge/pull/20),
+  [`5612422`](https://github.com/brainynimbus/workflowforge/commit/5612422a0970ac2197063276602e3cfe79f6be30))
+
+- **license**: Adopt AGPL-3.0-only
+  ([`122fb19`](https://github.com/brainynimbus/workflowforge/commit/122fb1932ac2d8c36fc121510a878404977a503a))
+
+### Code Style
+
+- Organize imports and simplify source comments
+  ([#18](https://github.com/brainynimbus/workflowforge/pull/18),
+  [`407bc98`](https://github.com/brainynimbus/workflowforge/commit/407bc989dbd36a974b67b0217f5bb6d8dcc4da03))
+
+### Continuous Integration
+
+- **release**: Automate versioning and publishing
+  ([`97fc0cc`](https://github.com/brainynimbus/workflowforge/commit/97fc0cc0adf5fe8de2ee6e7f3513f5b62e77381d))
+
+### Documentation
+
+- **cli**: Leave changelog generation to release automation
+  ([`94336b0`](https://github.com/brainynimbus/workflowforge/commit/94336b09ea60667c4cde42ea212af5bebab8e620))
+
+- **readme**: Add Buy Me a Coffee badge
+  ([`106b6e7`](https://github.com/brainynimbus/workflowforge/commit/106b6e73730f291f032f81fd275bcc8af59b3f0c))
+
+- **readme**: Add project logo and documentation badge
+  ([`22ae901`](https://github.com/brainynimbus/workflowforge/commit/22ae901d1b1502cea1d1c94a5ecd5f7b97c42b4e))
+
+- **readme**: Link official project website
+  ([`3df34d7`](https://github.com/brainynimbus/workflowforge/commit/3df34d73046e026e8034397d77d85d7ac5628691))
+
+### Features
+
+- **cli**: Compile Python pipeline definitions without project environments
+  ([`bd76e5b`](https://github.com/brainynimbus/workflowforge/commit/bd76e5b8ddaef1d0581a08679c82e6246095e18f))
+
+- **codebuild**: Expand native buildspec and batch parity
+  ([`ec053ff`](https://github.com/brainynimbus/workflowforge/commit/ec053ff17d3cf0c1f4d9bea0169f4951ecd2bfb8))
+
+- **core**: Add ASCII branding and agent instructions
+  ([`c7ffff1`](https://github.com/brainynimbus/workflowforge/commit/c7ffff1234be818fac9af510d52c27e1369bc040))
+
+- **github-actions**: Expand native event trigger support
+  ([`1fe73cb`](https://github.com/brainynimbus/workflowforge/commit/1fe73cbd0a960f1824110cfde54f89832b6f9a2c))
+
+- **github-actions**: Support native expressions and execution controls
+  ([`158a199`](https://github.com/brainynimbus/workflowforge/commit/158a19980cc321c9c4a16e4325a488c3ad01b005))
+
+- **github-actions**: Support reusable workflows and execution controls
+  ([`f22b67b`](https://github.com/brainynimbus/workflowforge/commit/f22b67b6df99f208d3a29ab6d1259d9921030940))
+
+- **github-actions**: Support reusable workflows and execution controls
+  ([`c0dc47a`](https://github.com/brainynimbus/workflowforge/commit/c0dc47a8cd35ff49b4eff8eba83a347fa725f421))
+
+- **github-actions**: Support typed runner and container configuration
+  ([`15ecd81`](https://github.com/brainynimbus/workflowforge/commit/15ecd81ab73dc01b522d4bc0b4286cf079e604ac))
+
+- **security**: Add preventive pipeline diagnostics SEC001-SEC007
+  ([`ec0cb8c`](https://github.com/brainynimbus/workflowforge/commit/ec0cb8c7a08756d553b598b7df7a1ba939699124))
+
+- **security**: Persist pinning warnings in generated pipelines
+  ([#19](https://github.com/brainynimbus/workflowforge/pull/19),
+  [`922cfbe`](https://github.com/brainynimbus/workflowforge/commit/922cfbe7382cfcfe646b8085e05906ed93c915e4))
+
+- **security**: Replace AI documentation with local templates and warn on mutable dependencies
+  ([#17](https://github.com/brainynimbus/workflowforge/pull/17),
+  [`494d7a6`](https://github.com/brainynimbus/workflowforge/commit/494d7a67a8b958efa5dc276157d404d714671c03))
+
+- **validation**: Unify provider validation and strict compilation
+  ([`ecd6d24`](https://github.com/brainynimbus/workflowforge/commit/ecd6d241003563bc884a3799f36d5e1d8a92b954))
+
+### Refactoring
+
+- **logging**: Use standard library loggers for operational messages
+  ([#18](https://github.com/brainynimbus/workflowforge/pull/18),
+  [`407bc98`](https://github.com/brainynimbus/workflowforge/commit/407bc989dbd36a974b67b0217f5bb6d8dcc4da03))
+
+- **logging**: Use standard library logging for operational messages
+  ([#18](https://github.com/brainynimbus/workflowforge/pull/18),
+  [`407bc98`](https://github.com/brainynimbus/workflowforge/commit/407bc989dbd36a974b67b0217f5bb6d8dcc4da03))
+
+### Testing
+
+- **coverage**: Enforce ninety percent coverage across providers
+  ([`8ad595b`](https://github.com/brainynimbus/workflowforge/commit/8ad595b469b56d58c6c4ad95535cd0c01b876fc7))
+
+### Breaking Changes
+
+- **release**: The unreleased changes since v1.1.3 remove AI documentation integration and the
+  use_ai and ai_model arguments, and require Python 3.13 or newer. Record these previously merged
+  changes at the release automation migration boundary.
+
+
 ## [1.1.3] - 2025-09-28
 
 ### Added

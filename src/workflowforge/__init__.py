@@ -35,7 +35,7 @@ def _configure_logging() -> None:
 
 _configure_logging()
 
-__version__ = "1.1.3"
+__version__ = "2.0.0"
 __all__ = [
     "github_actions",
     "jenkins_platform",
