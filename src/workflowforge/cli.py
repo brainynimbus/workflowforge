@@ -41,18 +41,18 @@ def _local_imports(folder: Path) -> Iterator[None]:
     """Temporarily isolate modules belonging to the source directory."""
     original_path = sys.path[:]
     original_modules = sys.modules.copy()
-    local_names = (
-        {
-            entry.stem if entry.is_file() else entry.name
-            for entry in folder.iterdir()
-            if entry.is_dir() or entry.suffix == ".py"
-        }
-        - {"workflowforge"}
-        - sys.stdlib_module_names
-    )
+    local_names = {
+        entry.stem if entry.is_file() else entry.name
+        for entry in folder.iterdir()
+        if entry.is_dir() or entry.suffix == ".py"
+    } - {"workflowforge"}
 
     def is_local(name: str) -> bool:
-        return name.partition(".")[0] in local_names
+        root = name.partition(".")[0]
+        # Preserve previously loaded standard-library modules.
+        return root in local_names and (
+            root not in sys.stdlib_module_names or root not in original_modules
+        )
 
     for name in tuple(sys.modules):
         if is_local(name):
