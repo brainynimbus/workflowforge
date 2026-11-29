@@ -58,7 +58,7 @@ black --check src/ tests/
 isort --check-only src/ tests/
 flake8 src/ tests/ examples/
 mypy --install-types --non-interactive src/
-pytest tests/ --cov=workflowforge --cov-report=xml
+pytest tests/ --cov=workflowforge --cov-branch --cov-fail-under=90 --cov-report=xml
 bandit -r src/
 safety check --ignore-unpinned-requirements
 python -m build

@@ -7,12 +7,17 @@ Checkov scan against the emitted YAML (if Checkov is installed).
 from workflowforge import azure_devops as ado
 
 
-def main() -> None:
+def build_pipeline() -> ado.ADOPipeline:
     pipeline = ado.python_ci_template_azure(
         python_versions=["3.13", "3.14", "3.15"],
         os_list=["ubuntu-latest", "windows-latest", "macOS-latest"],
         use_cache=True,
     )
+    return pipeline
+
+
+def main() -> None:
+    pipeline = build_pipeline()
 
     out_path = "examples/azure_devops/azure-pipelines-scan.yml"
     pipeline.save(out_path, scan_with_checkov=True)

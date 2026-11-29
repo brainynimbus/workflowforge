@@ -9,7 +9,7 @@ Use the modular imports for a clear, type-safe API:
 ```python
 from workflowforge import github_actions
 
-workflow = github_actions.workflow(name="CI")
+workflow = github_actions.workflow(name="CI", on=github_actions.on_push())
 job = github_actions.job(runs_on="ubuntu-latest")
 job.add_step(github_actions.action("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"))
 ```
@@ -31,20 +31,23 @@ job.add_step(github_actions.action("actions/checkout@3d3c42e5aac5ba805825da76410
 
 ## Running Examples
 
-Run individual examples:
+After installing the CLI with `uv tool install --python 3.13 workflowforge`,
+compile all examples without creating a project virtual environment:
+
+```bash
+workflowforge compile examples/ --recursive --output-dir generated/
+workflowforge compile examples/github_actions/basic_ci.py --readme --diagram
+workflowforge compile examples/azure_devops/python_ci_scan.py --checkov
+```
+
+Each example exposes a `build_pipeline()` factory. Direct Python execution
+remains supported from the repository root if the library is installed in
+the current Python environment:
 
 ```bash
 python examples/github_actions/basic_ci.py
 python examples/jenkins/maven_build.py
 python examples/codebuild/node_app.py
-```
-
-Run Azure DevOps examples:
-
-```bash
-python examples/azure_devops/hello_world.py
-python examples/azure_devops/python_ci.py
-python examples/azure_devops/python_ci_scan.py
 ```
 
 ## Benefits of Modular Structure

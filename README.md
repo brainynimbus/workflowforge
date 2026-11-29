@@ -17,6 +17,7 @@ A robust and flexible library for creating GitHub Actions workflows, Azure DevOp
 
 ## ✨ Features
 
+- **Compile CLI**: Generate pipelines from Python files without managing a project virtual environment
 - **Intuitive API**: Fluent and easy-to-use syntax
 - **Type Validation**: Built on Pydantic for automatic validation
 - **IDE Support**: Full autocompletion with type hints
@@ -30,27 +31,101 @@ A robust and flexible library for creating GitHub Actions workflows, Azure DevOp
 - **Deterministic documentation**: Template-based README generation without external services
 - **Pinning warnings**: Advisory checks for immutable action and container image references
 
-## 🚀 Installation
+## Installation
+
+For command-line use, install WorkflowForge once in an automatically managed,
+isolated environment (Python 3.13 or newer):
+
+```bash
+uv tool install --python 3.13 workflowforge
+```
+
+Alternatively, if pipx and a supported Python are installed:
+
+```bash
+pipx install --python python3.13 workflowforge
+```
+
+After the CLI is released to PyPI, you can also run it without a persistent
+installation:
+
+```bash
+uvx --python 3.13 workflowforge compile pipelines/
+```
+
+For Python library use, install it into your existing Python environment:
 
 ```bash
 pip install workflowforge
 ```
 
-## 📚 Examples
+## Compile pipelines
 
-Check out the `examples/` directory for complete working examples:
+Define a zero-argument `build_pipeline()` function returning one WorkflowForge
+pipeline model. The compiler also accepts a module containing exactly one
+distinct pipeline model at module scope.
 
-```bash
+```python
+from workflowforge import github_actions as gh
 
-# Run individual examples
-python examples/github_actions/basic_ci.py
-python examples/jenkins/maven_build.py
-python examples/codebuild/node_app.py
-python examples/azure_devops/hello_world.py
-python examples/azure_devops/python_ci.py
+
+def build_pipeline() -> gh.Workflow:
+    workflow = gh.workflow(name="CI", on=gh.on_push(branches=["main"]))
+    job = gh.job(runs_on="ubuntu-latest")
+    job.add_step(gh.run("echo Hello"))
+    workflow.add_job("test", job)
+    return workflow
 ```
 
-This will generate actual pipeline files and diagrams using the new import structure.
+Save this as `pipelines/ci.py` and compile it:
+
+```bash
+workflowforge compile pipelines/ci.py
+workflowforge compile pipelines/
+workflowforge compile pipelines/ --recursive --output-dir generated/
+```
+
+Outputs default to the source directory. With `--output-dir`, relative
+subdirectories are preserved. GitHub Actions and Azure DevOps use the source
+filename with a `.yml` extension; Jenkins uses `Jenkinsfile` and CodeBuild uses
+`buildspec.yml`. Put multiple Jenkins or CodeBuild definitions in separate
+directories to avoid filename collisions. Existing generated paths are replaced;
+collisions between planned outputs and symbolic-link outputs are rejected.
+
+| Option              | Behavior                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `--recursive`       | Include subdirectories; skip hidden and underscore-prefixed paths.                  |
+| `--output-dir PATH` | Write outputs below the specified directory.                                        |
+| `--strict`          | Fail on pinning warnings and supported structural validation errors.                |
+| `--dry-run`         | Print rendered pipeline contents without compiler-generated files or scans.         |
+| `--readme`          | Generate a deterministic README next to each output.                                |
+| `--diagram`         | Generate a diagram for GitHub Actions, Jenkins and CodeBuild; Graphviz is optional. |
+| `--checkov`         | Run Checkov for GitHub Actions and Azure DevOps when installed; advisory only.      |
+| `--verbose`         | Enable DEBUG logging.                                                               |
+
+Use `workflowforge compile --help` for the available options. Without
+`--strict`, structural diagnostics and pinning warnings are advisory; execution
+and output errors still return a nonzero exit code. Validation is limited to the
+existing GitHub Actions schema, YAML syntax and basic job/stage/phase checks;
+it does not guarantee acceptance by the remote CI provider.
+
+**Trust boundary:** compilation executes Python source, including top-level
+statements and the factory. It is not a sandbox. Only compile trusted files.
+Use a dedicated pipeline directory; name import-only helper files with a leading
+underscore, and keep side effects inside an `if __name__ == "__main__":` guard.
+Dry runs do not prevent side effects in user Python code. The CLI runs with its
+own installed dependencies; use a Python project environment instead when
+pipeline sources require additional third-party packages.
+
+## Examples
+
+The examples support both direct Python execution and the compile CLI:
+
+```bash
+workflowforge compile examples/ --recursive --output-dir generated/
+workflowforge compile examples/github_actions/basic_ci.py --readme --diagram
+workflowforge compile examples/azure_devops/python_ci_scan.py --checkov
+```
 
 ## Workflow documentation
 

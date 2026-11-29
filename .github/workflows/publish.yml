@@ -43,8 +43,10 @@ jobs:
         name: Lint with flake8
       - run: uv run --no-sync mypy src/
         name: Type check with mypy
-      - run: uv run --no-sync pytest tests/ --cov=workflowforge --cov-report=xml
+      - run: uv run --no-sync pytest tests/ --cov=workflowforge --cov-branch --cov-fail-under=90 --cov-report=xml
         name: Run tests with coverage
+      - run: uv run --no-sync workflowforge compile examples/ --recursive --output-dir "$RUNNER_TEMP/generated"
+        name: Compile example pipelines with the CLI
     strategy:
       matrix:
         python_version:
