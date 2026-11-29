@@ -226,3 +226,20 @@ def test_runtime_credentials_not_reported_as_literals(command, tmp_path):
     model = cb.buildspec().set_build_phase(cb.phase().add_command(command))
     assert not model.validate().warnings
     model.save(str(tmp_path / "buildspec.yml"), strict=True, generate_diagram=False)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "export DB_PASSWORD='example$VALUE'",
+        r"TOKEN=example\$VALUE echo ok",
+        "export API_KEY='$VALUE'",
+        r'export API_KEY="\$VALUE"',
+        "export API_KEY='$(gh auth token)'",
+    ],
+)
+def test_literal_dollars_are_not_runtime_credentials(command, tmp_path):
+    model = cb.buildspec().set_build_phase(cb.phase().add_command(command))
+    assert any(d.code == "SEC004" for d in model.validate().warnings)
+    with pytest.raises(ValidationError, match="SEC004"):
+        model.save(str(tmp_path / "buildspec.yml"), strict=True)

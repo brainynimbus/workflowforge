@@ -51,6 +51,31 @@ _REFERENCE = re.compile(
 _RUNTIME_REFERENCE = re.compile(
     r"\$\([^()\n]+\)|\$\{[A-Za-z_][\w.]*\}|\$[A-Za-z_][\w]*"
 )
+# Preserve raw word spelling alongside the decoded shell argument.
+_SHELL_WORD = re.compile(
+    r"""(?P<space>\s+)|(?P<comment>\#.*)|(?P<operator>[|&;]+)|"""
+    r"""(?P<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|"""
+    r"""\$\([^()\n]*\)|[^\s'"\\|&;])+ )""",
+    re.VERBOSE,
+)
+
+
+def _has_runtime_reference(raw: str) -> bool:
+    quote = ""
+    index = 0
+    while index < len(raw):
+        char = raw[index]
+        if char == "\\" and quote != "'":
+            index += 2
+            continue
+        if char in ("'", '"') and (not quote or quote == char):
+            quote = "" if quote else char
+        elif char == "$" and quote != "'" and _RUNTIME_REFERENCE.match(raw, index):
+            return True
+        index += 1
+    return False
+
+
 _GITHUB_INPUT = re.compile(
     r"\$\{\{\s*(?:github\.head_ref\b|github\.event\.(?:"
     r"(?:pull_request|issue|comment|review|review_comment)\."
@@ -102,7 +127,12 @@ class _Scan:
         self.findings.append(SecurityFinding(code, safe, _MESSAGES[code]))
 
     def credential(
-        self, key: str, value: Any, location: str, *, runtime_assignment: bool = False
+        self,
+        key: str,
+        value: Any,
+        location: str,
+        *,
+        runtime_assignment: bool | None = None,
     ) -> None:
         # Include common camelCase credential input names.
         normalized = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
@@ -117,13 +147,16 @@ class _Scan:
         if (
             isinstance(value, str)
             and value.strip()
-            and not _REFERENCE.fullmatch(value.strip())
-            and not (runtime_assignment and _RUNTIME_REFERENCE.search(value))
+            and not (
+                _REFERENCE.fullmatch(value.strip())
+                if runtime_assignment is None
+                else runtime_assignment
+            )
         ):
             self.add("SEC004", location)
 
     def variables(
-        self, values: Any, location: str, *, runtime_assignment: bool = False
+        self, values: Any, location: str, *, runtime_assignment: bool | None = None
     ) -> None:
         if not isinstance(values, dict):
             return
@@ -164,44 +197,57 @@ class _Scan:
                 self.options(docker[2], location)
         # Split simple shell statements without evaluating them. Quoted pipes remain data.
         for line in script.replace("\\\n", " ").splitlines():
-            try:
-                lexer = shlex.shlex(line, posix=True, punctuation_chars="|&;")
-                lexer.whitespace_split = True
-                parts = list(lexer)
-            except ValueError:
-                continue
             previous = ""
-            segment: list[str] = []
-            for part in [*parts, ";"]:
-                if part in ("|", "||", "&&", ";", "&"):
+            segment: list[tuple[str, str]] = []
+            position = 0
+            while position < len(line):
+                match = _SHELL_WORD.match(line, position)
+                if match is None:
+                    break
+                position = match.end()
+                if match.lastgroup == "comment":
+                    break
+                if match.lastgroup == "operator":
+                    operator = match.group()
                     command = self._shell_segment(segment, location)
                     if previous in _DOWNLOADERS and command in _SHELLS:
                         self.add("SEC006", location)
-                    previous = command if part == "|" else ""
+                    previous = command if operator == "|" else ""
                     segment = []
-                else:
-                    segment.append(part)
+                elif match.lastgroup == "word":
+                    raw = match.group()
+                    try:
+                        decoded = " ".join(shlex.split(raw))
+                    except ValueError:
+                        break
+                    segment.append((decoded, raw))
+            command = self._shell_segment(segment, location)
+            if previous in _DOWNLOADERS and command in _SHELLS:
+                self.add("SEC006", location)
 
-    def _shell_segment(self, parts: list[str], location: str) -> str:
-        while parts:
-            match = _ASSIGNMENT.fullmatch(parts[0])
-            if not match:
-                break
-            self.variables({match[1]: match[2]}, location, runtime_assignment=True)
+    def _shell_segment(self, parts: list[tuple[str, str]], location: str) -> str:
+        def assignment(part: tuple[str, str]) -> bool:
+            match = _ASSIGNMENT.fullmatch(part[0])
+            if match is None:
+                return False
+            self.variables(
+                {match[1]: match[2]},
+                location,
+                runtime_assignment=_has_runtime_reference(part[1]),
+            )
+            return True
+
+        while parts and assignment(parts[0]):
             parts.pop(0)
         if not parts:
             return ""
-        if parts[0] in ("sudo", "command", "env"):
+        if parts[0][0] in ("sudo", "command", "env"):
             return self._shell_segment(parts[1:], location)
-        name = parts[0].rsplit("/", 1)[-1]
-        args = parts[1:]
+        name = parts[0][0].rsplit("/", 1)[-1]
+        args = [part[0] for part in parts[1:]]
         if name == "export":
-            for value in args:
-                match = _ASSIGNMENT.fullmatch(value)
-                if match:
-                    self.variables(
-                        {match[1]: match[2]}, location, runtime_assignment=True
-                    )
+            for part in parts[1:]:
+                assignment(part)
         if name in ("docker", "podman") and args and args[0] in ("run", "create"):
             if _PRIVILEGED.intersection(args):
                 self.add("SEC005", location)
