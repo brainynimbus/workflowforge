@@ -3,11 +3,26 @@
 from io import StringIO
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from ruamel.yaml import YAML
 
+from .codebuild_batch import BatchEnvironment as BatchEnvironment
+from .codebuild_batch import BatchFanout as BatchFanout
+from .codebuild_batch import BatchGraphTask as BatchGraphTask
+from .codebuild_batch import BatchMatrix as BatchMatrix
+from .codebuild_batch import BatchMatrixDynamic as BatchMatrixDynamic
+from .codebuild_batch import (
+    BatchMatrixDynamicEnvironment as BatchMatrixDynamicEnvironment,
+)
+from .codebuild_batch import BatchMatrixStatic as BatchMatrixStatic
+from .codebuild_batch import (
+    BatchMatrixStaticEnvironment as BatchMatrixStaticEnvironment,
+)
+from .codebuild_batch import BatchTask as BatchTask
+from .codebuild_batch import BuildBatch as BuildBatch
+from .codebuild_validation import ReportFormat as ReportFormat
 from .documentation import generate_workflow_readme
 from .generated_header import generated_header
 from .pinning import annotate_codebuild
@@ -85,7 +100,7 @@ class BuildEnvironment(BaseModel):
         return self
 
 
-class BuildArtifacts(BaseModel):
+class BuildArtifact(BaseModel):
     """Represents CodeBuild artifacts configuration."""
 
     files: list[str] = Field(..., description="Files to include")
@@ -96,10 +111,78 @@ class BuildArtifacts(BaseModel):
     enable_symlinks: bool | None = Field(None, description="Enable symlinks")
     s3_prefix: str | None = Field(None, description="S3 prefix")
 
-    def add_file(self, file_pattern: str) -> "BuildArtifacts":
+    def add_file(self, file_pattern: str) -> Self:
         """Add file pattern."""
         self.files.append(file_pattern)
         return self
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize native artifact keys and yes/no flags."""
+        result = self.model_dump(exclude_none=True, exclude={"secondary_artifacts"})
+        for key in ("name", "base_directory", "exclude_paths", "s3_prefix"):
+            if not result.get(key):
+                result.pop(key, None)
+        for key in ("discard_paths", "enable_symlinks"):
+            if key in result:
+                result[key] = "yes" if result[key] else "no"
+        return {key.replace("_", "-"): value for key, value in result.items()}
+
+
+class BuildArtifacts(BuildArtifact):
+    """Primary and secondary project artifact definitions."""
+
+    secondary_artifacts: dict[str, BuildArtifact] | None = None
+
+    def add_secondary(self, identifier: str, artifact: BuildArtifact) -> Self:
+        """Add a named secondary artifact."""
+        if self.secondary_artifacts is None:
+            self.secondary_artifacts = {}
+        self.secondary_artifacts[identifier] = artifact
+        return self
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        if self.secondary_artifacts is not None:
+            data["secondary-artifacts"] = {
+                name: artifact.to_dict()
+                for name, artifact in self.secondary_artifacts.items()
+            }
+        return data
+
+
+class BuildReport(BaseModel):
+    """CodeBuild test or coverage report group configuration."""
+
+    model_config = ConfigDict(extra="forbid")
+    files: list[str]
+    base_directory: str | None = None
+    discard_paths: bool | None = None
+    file_format: ReportFormat | None = None
+
+    @field_validator("file_format", mode="before")
+    @classmethod
+    def normalize_format(cls, value: Any) -> Any:
+        return value.upper() if isinstance(value, str) else value
+
+    def to_dict(self) -> dict[str, Any]:
+        data = self.model_dump(exclude_none=True)
+        if self.discard_paths is not None:
+            data["discard_paths"] = "yes" if self.discard_paths else "no"
+        return {key.replace("_", "-"): value for key, value in data.items()}
+
+
+class BuildProxy(BaseModel):
+    """Artifact and log upload settings for explicit proxy servers."""
+
+    model_config = ConfigDict(extra="forbid")
+    upload_artifacts: bool | None = None
+    logs: bool | None = None
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            key.replace("_", "-"): "yes" if value else "no"
+            for key, value in self.model_dump(exclude_none=True).items()
+        }
 
 
 class BuildCache(BaseModel):
@@ -130,9 +213,29 @@ class BuildSpec(BaseModel):
         None, description="Artifacts configuration"
     )
     cache: BuildCache | None = Field(None, description="Cache configuration")
-    reports: dict[str, dict[str, Any]] | None = Field(
+    reports: dict[str, dict[str, Any] | BuildReport] | None = Field(
         None, description="Reports configuration"
     )
+
+    proxy: BuildProxy | None = None
+    batch: BuildBatch | None = None
+
+    def set_proxy(self, proxy: BuildProxy) -> "BuildSpec":
+        """Set explicit proxy upload and logging options."""
+        self.proxy = proxy
+        return self
+
+    def set_batch(self, batch: BuildBatch) -> "BuildSpec":
+        """Set native batch topology and execution options."""
+        self.batch = batch
+        return self
+
+    def add_report(self, name: str, report: BuildReport) -> "BuildSpec":
+        """Add a report group by name, ARN or environment reference."""
+        if self.reports is None:
+            self.reports = {}
+        self.reports[name] = report
+        return self
 
     def set_env(self, env: BuildEnvironment) -> "BuildSpec":
         """Set environment configuration."""
@@ -176,13 +279,16 @@ class BuildSpec(BaseModel):
         if self.run_as:
             data["run-as"] = self.run_as
 
-        # Environment
+        # AWS renamed both environment keys in buildspec 0.2.
+        legacy_environment = str(self.version) == "0.1"
         if self.env:
             env_data: dict[str, Any] = {}
             if self.env.shell:
                 env_data["shell"] = self.env.shell
             if self.env.variables:
-                env_data["variables"] = self.env.variables
+                env_data["plaintext" if legacy_environment else "variables"] = (
+                    self.env.variables
+                )
             if self.env.parameter_store:
                 env_data["parameter-store"] = self.env.parameter_store
             if self.env.secrets_manager:
@@ -194,7 +300,14 @@ class BuildSpec(BaseModel):
                     "yes" if self.env.git_credential_helper else "no"
                 )
             if env_data:
-                data["env"] = env_data
+                data["environment_variables" if legacy_environment else "env"] = (
+                    env_data
+                )
+
+        if self.proxy is not None:
+            data["proxy"] = self.proxy.to_dict()
+        if self.batch is not None:
+            data["batch"] = self.batch.to_dict()
 
         # Phases
         phases: dict[str, Any] = {}
@@ -210,38 +323,20 @@ class BuildSpec(BaseModel):
                     phase_data["run-as"] = phase.run_as
                 if phase.on_failure:
                     phase_data["on-failure"] = phase.on_failure
-                if phase.runtime_versions:
+                if phase.runtime_versions is not None:
                     phase_data["runtime-versions"] = phase.runtime_versions
                 if phase.commands:
                     phase_data["commands"] = phase.commands
                 if phase.finally_commands:
                     phase_data["finally"] = phase.finally_commands
-                if phase_data:
-                    phases[phase_name] = phase_data
+                phases[phase_name] = phase_data
 
         if phases:
             data["phases"] = phases
 
         # Artifacts
         if self.artifacts:
-            artifacts_data: dict[str, Any] = {"files": self.artifacts.files}
-            if self.artifacts.name:
-                artifacts_data["name"] = self.artifacts.name
-            if self.artifacts.discard_paths is not None:
-                artifacts_data["discard-paths"] = (
-                    "yes" if self.artifacts.discard_paths else "no"
-                )
-            if self.artifacts.base_directory:
-                artifacts_data["base-directory"] = self.artifacts.base_directory
-            if self.artifacts.exclude_paths:
-                artifacts_data["exclude-paths"] = self.artifacts.exclude_paths
-            if self.artifacts.enable_symlinks is not None:
-                artifacts_data["enable-symlinks"] = (
-                    "yes" if self.artifacts.enable_symlinks else "no"
-                )
-            if self.artifacts.s3_prefix:
-                artifacts_data["s3-prefix"] = self.artifacts.s3_prefix
-            data["artifacts"] = artifacts_data
+            data["artifacts"] = self.artifacts.to_dict()
 
         # Cache
         if self.cache:
@@ -252,14 +347,15 @@ class BuildSpec(BaseModel):
                 cache_data["fallback-keys"] = self.cache.fallback_keys
             if self.cache.action:
                 cache_data["action"] = self.cache.action
-            if self.cache.paths:
-                cache_data["paths"] = self.cache.paths
-            if cache_data:
-                data["cache"] = cache_data
+            cache_data["paths"] = self.cache.paths
+            data["cache"] = cache_data
 
         # Reports
         if self.reports:
-            data["reports"] = self.reports
+            data["reports"] = {
+                name: report.to_dict() if isinstance(report, BuildReport) else report
+                for name, report in self.reports.items()
+            }
 
         security = security_comments("codebuild", data)
         data = annotate_codebuild(data)

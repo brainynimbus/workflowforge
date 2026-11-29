@@ -383,6 +383,25 @@ def annotate_azure_devops(pipeline: dict[str, Any]) -> Any:
 def annotate_codebuild(buildspec: dict[str, Any]) -> Any:
     """Annotate individual CodeBuild commands."""
     data = _commented(buildspec)
+    batch = data.get("batch", {})
+    for mode in ("build-list", "build-graph"):
+        for index, task in enumerate(batch.get(mode, [])):
+            env = task.get("env", {})
+            if "image" in env:
+                with collect_pinning_diagnostics() as messages:
+                    check_image(
+                        env["image"], f"CodeBuild batch.{mode}[{index}].env.image"
+                    )
+                _annotate(env, "image", messages)
+    images = (
+        batch.get("build-matrix", {}).get("dynamic", {}).get("env", {}).get("image", [])
+    )
+    for index, image in enumerate(images):
+        with collect_pinning_diagnostics() as messages:
+            check_image(
+                image, f"CodeBuild batch.build-matrix.dynamic.env.image[{index}]"
+            )
+        _annotate(images, index, messages)
     for phase, config in data.get("phases", {}).items():
         for key in ("commands", "finally"):
             for index, command in enumerate(config.get(key, [])):

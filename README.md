@@ -6,6 +6,8 @@
 
 [GitHub Actions parity and typed execution reference](docs/github-actions-parity.md)
 
+[AWS CodeBuild parity and typed buildspec reference](docs/codebuild-parity.md)
+
 ## 📊 Project Status
 
 [![License: AGPL-3.0][license-badge]][license-url]
@@ -345,10 +347,13 @@ spec.set_build_phase(build_phase)
 artifacts_obj = aws_codebuild.artifacts(["target/*.jar"])
 spec.set_artifacts(artifacts_obj)
 
-# Generate buildspec.yml with AI documentation and diagram
+# Generate buildspec.yml with documentation and diagram
 spec.save("buildspec.yml", generate_readme=True, generate_diagram=True)
 # Creates: buildspec.yml + buildspec_README.md + codebuild_spec.png
 ```
+
+For batch list, graph, matrix and fanout models, secondary artifacts, typed
+reports and proxy settings, see the [AWS CodeBuild parity reference](docs/codebuild-parity.md).
 
 ### Azure DevOps Usage
 
