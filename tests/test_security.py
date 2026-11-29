@@ -212,3 +212,17 @@ def test_cli_security_strict(tmp_path):
     assert not output.exists()
     assert main(["compile", str(source)]) == 0
     assert "# WARNING (WorkflowForge security): SEC007" in output.read_text()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'export GITHUB_TOKEN="$(gh auth token)"',
+        'TOKEN="Bearer $T" echo ok',
+        'export API_KEY="prefix-${API_KEY}"',
+    ],
+)
+def test_runtime_credentials_not_reported_as_literals(command, tmp_path):
+    model = cb.buildspec().set_build_phase(cb.phase().add_command(command))
+    assert not model.validate().warnings
+    model.save(str(tmp_path / "buildspec.yml"), strict=True, generate_diagram=False)

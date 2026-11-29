@@ -174,7 +174,8 @@ YAML/Jenkinsfile header comments. Direct serialization also emits
 | SEC007 | Recognized curl, wget, Git and environment TLS verification bypasses                                 |
 
 The checks do not execute scripts, resolve expressions, query external systems,
-or scan arbitrary source files. Credential references and managed secret
+or scan arbitrary source files. Recognized shell runtime substitutions and composed variable references are
+not treated as entirely literal credentials. Credential references and managed secret
 mappings are exempt where recognized. Diagnostics do not print credential
 values. The source pipeline itself is not redacted or rewritten.
 

@@ -48,6 +48,9 @@ _REFERENCE = re.compile(
     r"""\$\{[A-Za-z_][\w.]*\}|\$[A-Za-z_][\w]*|"""
     r"""credentials\(['"][^'"]+['"]\))"""
 )
+_RUNTIME_REFERENCE = re.compile(
+    r"\$\([^()\n]+\)|\$\{[A-Za-z_][\w.]*\}|\$[A-Za-z_][\w]*"
+)
 _GITHUB_INPUT = re.compile(
     r"\$\{\{\s*(?:github\.head_ref\b|github\.event\.(?:"
     r"(?:pull_request|issue|comment|review|review_comment)\."
@@ -98,7 +101,9 @@ class _Scan:
         safe = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in location)
         self.findings.append(SecurityFinding(code, safe, _MESSAGES[code]))
 
-    def credential(self, key: str, value: Any, location: str) -> None:
+    def credential(
+        self, key: str, value: Any, location: str, *, runtime_assignment: bool = False
+    ) -> None:
         # Include common camelCase credential input names.
         normalized = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
         if not _SECRET_KEY.search(normalized):
@@ -113,16 +118,21 @@ class _Scan:
             isinstance(value, str)
             and value.strip()
             and not _REFERENCE.fullmatch(value.strip())
+            and not (runtime_assignment and _RUNTIME_REFERENCE.search(value))
         ):
             self.add("SEC004", location)
 
-    def variables(self, values: Any, location: str) -> None:
+    def variables(
+        self, values: Any, location: str, *, runtime_assignment: bool = False
+    ) -> None:
         if not isinstance(values, dict):
             return
         for key, value in values.items():
             if not isinstance(key, str):
                 continue
-            self.credential(key, value, f"{location}.{key}")
+            self.credential(
+                key, value, f"{location}.{key}", runtime_assignment=runtime_assignment
+            )
             if str(value).lower() in _TLS_ENV.get(key, set()):
                 self.add("SEC007", f"{location}.{key}")
 
@@ -177,7 +187,7 @@ class _Scan:
             match = _ASSIGNMENT.fullmatch(parts[0])
             if not match:
                 break
-            self.variables({match[1]: match[2]}, location)
+            self.variables({match[1]: match[2]}, location, runtime_assignment=True)
             parts.pop(0)
         if not parts:
             return ""
@@ -189,7 +199,9 @@ class _Scan:
             for value in args:
                 match = _ASSIGNMENT.fullmatch(value)
                 if match:
-                    self.variables({match[1]: match[2]}, location)
+                    self.variables(
+                        {match[1]: match[2]}, location, runtime_assignment=True
+                    )
         if name in ("docker", "podman") and args and args[0] in ("run", "create"):
             if _PRIVILEGED.intersection(args):
                 self.add("SEC005", location)
