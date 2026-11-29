@@ -4,21 +4,53 @@ GitHub Actions module for WorkflowForge.
 Provides all GitHub Actions specific functionality in a single namespace.
 """
 
+from .environment import Environment, environment
+from .execution import (
+    Defaults,
+    JobContainer,
+    RegistryCredentials,
+    RunDefaults,
+    RunnerSelection,
+    RunnerSnapshot,
+    ServiceContainer,
+    TokenPermissions,
+)
 from .job import Job
+from .reusable_workflows import (
+    call_workflow,
+    Concurrency,
+    on_workflow_call,
+    ReusableWorkflowJob,
+    WorkflowCallInput,
+    WorkflowCallOutput,
+    WorkflowCallSecret,
+    WorkflowCallTrigger,
+)
 from .secrets import github_context, GitHubContext, Secret, secret, Variable, variable
-from .step import action, ActionStep, run, RunStep, Step
+from .step import action, ActionStep, run, RunStep, Step, StepOptions
 from .strategy import Matrix, matrix, Strategy, strategy
 from .triggers import (
+    ActivityTrigger,
+    DispatchInput,
+    ImageVersionTrigger,
+    MergeGroupTrigger,
+    on_event,
+    on_image_version,
+    on_merge_group,
     on_pull_request,
+    on_pull_request_target,
     on_push,
     on_release,
     on_schedule,
     on_workflow_dispatch,
+    on_workflow_run,
+    PullRequestTargetTrigger,
     PullRequestTrigger,
     PushTrigger,
     ReleaseTrigger,
     ScheduleTrigger,
     WorkflowDispatchTrigger,
+    WorkflowRunTrigger,
 )
 from .workflow import Workflow
 
@@ -34,7 +66,37 @@ release_trigger = ReleaseTrigger
 __all__ = [
     "Workflow",
     "Job",
+    "Environment",
+    "environment",
+    "Defaults",
+    "RunDefaults",
+    "RunnerSelection",
+    "RunnerSnapshot",
+    "TokenPermissions",
+    "JobContainer",
+    "ServiceContainer",
+    "RegistryCredentials",
+    "ReusableWorkflowJob",
+    "WorkflowCallTrigger",
+    "ActivityTrigger",
+    "DispatchInput",
+    "MergeGroupTrigger",
+    "PullRequestTargetTrigger",
+    "WorkflowRunTrigger",
+    "on_event",
+    "on_merge_group",
+    "on_pull_request_target",
+    "on_workflow_run",
+    "WorkflowCallInput",
+    "WorkflowCallOutput",
+    "WorkflowCallSecret",
+    "Concurrency",
+    "call_workflow",
+    "on_workflow_call",
     "Step",
+    "StepOptions",
+    "ImageVersionTrigger",
+    "on_image_version",
     "ActionStep",
     "RunStep",
     "PushTrigger",

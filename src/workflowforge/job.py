@@ -1,10 +1,21 @@
-"""Definición de Jobs para workflows de GitHub Actions."""
+"""Define execution jobs for GitHub Actions workflows."""
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from .environment import Environment
+from .execution import (
+    Defaults,
+    Env,
+    EnvValue,
+    JobContainer,
+    RunnerSelection,
+    RunnerSnapshot,
+    ServiceContainer,
+    TokenPermissions,
+)
+from .reusable_workflows import CacheMode, Concurrency
 from .step import Step
 from .strategy import Strategy
 
@@ -12,37 +23,51 @@ from .strategy import Strategy
 class Job(BaseModel):
     """Represents a job in a GitHub Actions workflow."""
 
-    runs_on: str | list[str] = Field(..., description="Runner donde ejecutar el job")
-    steps: list[Step] = Field(default_factory=list, description="Pasos del job")
-    needs: str | list[str] | None = Field(None, description="Jobs de los que depende")
-    if_condition: str | None = Field(
-        None, alias="if", description="Condición para ejecutar el job"
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str | None = None
+    concurrency: str | Concurrency | None = None
+    cache_mode: CacheMode | None = Field(None, alias="cache-mode")
+    runs_on: str | list[str] | RunnerSelection = Field(
+        ..., alias="runs-on", description="Job runner"
     )
-    strategy: Strategy | None = Field(None, description="Estrategia de matriz")
+    snapshot: str | RunnerSnapshot | None = None
+    steps: list[Step] = Field(default_factory=list, description="Job steps")
+    needs: str | list[str] | None = Field(None, description="Job dependencies")
+    if_condition: StrictBool | str | None = Field(
+        None, alias="if", description="Job execution condition"
+    )
+    strategy: Strategy | None = Field(None, description="Matrix strategy")
     environment: str | Environment | None = Field(
-        None, description="Entorno de despliegue"
+        None, description="Deployment environment"
     )
-    env: dict[str, str] | None = Field(None, description="Variables de entorno del job")
-    defaults: dict[str, Any] | None = Field(
-        None, description="Configuraciones por defecto"
+    env: Env | None = Field(None, description="Job environment variables")
+    defaults: Defaults | dict[str, Any] | None = Field(
+        None, description="Default settings"
     )
-    timeout_minutes: int | None = Field(None, description="Timeout en minutos")
-    continue_on_error: bool | None = Field(None, description="Continuar si hay error")
-    container: str | dict[str, Any] | None = Field(
-        None, description="Contenedor para el job"
+    timeout_minutes: StrictInt | str | None = Field(
+        None, description="Timeout in minutes"
     )
-    services: dict[str, Any] | None = Field(None, description="Servicios del job")
-    outputs: dict[str, str] | None = Field(None, description="Outputs del job")
-    permissions: dict[str, str] | Literal["read-all", "write-all"] | None = Field(
-        None, description="Permisos del job"
+    continue_on_error: StrictBool | str | None = Field(
+        None, description="Continue on error"
     )
+    container: str | JobContainer | dict[str, Any] | None = Field(
+        None, description="Job container"
+    )
+    services: dict[str, ServiceContainer | dict[str, Any] | str] | None = Field(
+        None, description="Job services"
+    )
+    outputs: dict[str, str] | None = Field(None, description="Job outputs")
+    permissions: (
+        TokenPermissions | dict[str, str] | Literal["read-all", "write-all"] | None
+    ) = Field(None, description="Job permissions")
 
     def add_step(self, step: Step) -> "Job":
         """Add a step to the job."""
         self.steps.append(step)
         return self
 
-    def set_env(self, key: str, value: str) -> "Job":
+    def set_env(self, key: str, value: EnvValue) -> "Job":
         """Set an environment variable."""
         if self.env is None:
             self.env = {}
@@ -57,12 +82,12 @@ class Job(BaseModel):
             self.needs = list(job_ids)
         return self
 
-    def set_condition(self, condition: str) -> "Job":
+    def set_condition(self, condition: bool | str) -> "Job":
         """Set condition for job execution."""
         self.if_condition = condition
         return self
 
-    def set_timeout(self, minutes: int) -> "Job":
+    def set_timeout(self, minutes: int | str) -> "Job":
         """Set job timeout."""
         self.timeout_minutes = minutes
         return self
@@ -74,13 +99,19 @@ class Job(BaseModel):
         self.outputs[key] = value
         return self
 
-    def set_permissions(self, permissions: dict[str, str]) -> "Job":
+    def set_permissions(
+        self,
+        permissions: (
+            TokenPermissions | dict[str, str] | Literal["read-all", "write-all"]
+        ),
+    ) -> "Job":
         """Set job permissions."""
         self.permissions = permissions
         return self
 
     def model_dump(self, **kwargs: Any) -> dict[str, Any]:
         """Serialize job to dictionary, converting steps correctly."""
+        kwargs.setdefault("by_alias", True)
         data = super().model_dump(**kwargs)
 
         # Serialize steps using to_dict().
@@ -92,7 +123,7 @@ class Job(BaseModel):
             data["environment"] = data["environment"].model_dump()
 
         # Map if_condition to the workflow key.
-        if "if_condition" in data and data["if_condition"]:
+        if "if_condition" in data:
             data["if"] = data["if_condition"]
             del data["if_condition"]
 
@@ -101,9 +132,13 @@ class Job(BaseModel):
             data["runs-on"] = data["runs_on"]
             del data["runs_on"]
 
-        for field in ("timeout_minutes", "continue_on_error"):
+        for field in ("timeout_minutes", "continue_on_error", "cache_mode"):
             if field in data:
                 data[field.replace("_", "-")] = data.pop(field)
+        if isinstance(self.concurrency, Concurrency) and "concurrency" in data:
+            data["concurrency"] = self.concurrency.model_dump(
+                by_alias=True, exclude_none=True
+            )
         if self.strategy is not None and "strategy" in data:
             data["strategy"] = self.strategy.model_dump(**kwargs)
         return data

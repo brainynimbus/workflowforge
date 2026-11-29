@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
 
 from .documentation import generate_workflow_readme
+from .generated_header import generated_header
 from .pinning import annotate_codebuild
 from .pipeline_validation import render_validated, ValidationResult
 from .security import security_comments
@@ -273,9 +274,7 @@ class BuildSpec(BaseModel):
         yaml.dump(data, stream)
         yaml_content = stream.getvalue()
 
-        return "\n".join(
-            ["# Do not modify - Generated with WorkflowForge", *security, yaml_content]
-        )
+        return "\n".join([*generated_header(), *security, yaml_content])
 
     def generate_readme(self) -> str:
         """Generate deterministic README documentation."""

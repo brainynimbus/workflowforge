@@ -1,4 +1,4 @@
-"""Clase principal para definir workflows de GitHub Actions."""
+"""Define GitHub Actions workflows."""
 
 from io import StringIO
 import logging
@@ -7,13 +7,17 @@ from pathlib import Path
 import shutil
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from ruamel.yaml import YAML
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from .documentation import generate_workflow_readme
+from .execution import Defaults, Env, EnvValue, TokenPermissions
+from .generated_header import generated_header
 from .job import Job
 from .pinning import annotate_github_actions
 from .pipeline_validation import render_validated, ValidationResult
+from .reusable_workflows import CacheMode, Concurrency, ReusableWorkflowJob
 from .security import security_comments
 from .triggers import Trigger
 from .visualization import visualizer
@@ -24,30 +28,48 @@ logger = logging.getLogger(__name__)
 class Workflow(BaseModel):
     """Represents a complete GitHub Actions workflow."""
 
-    name: str = Field(..., description="Nombre del workflow")
+    name: str = Field(..., description="Workflow name")
+    run_name: str | None = None
+    cache_mode: CacheMode | None = None
     on: dict[str, Any] | Trigger | list[Trigger] = Field(
-        ..., description="Eventos que disparan el workflow", union_mode="left_to_right"
+        ..., description="Workflow triggers", union_mode="left_to_right"
     )
-    jobs: dict[str, Job] = Field(default_factory=dict, description="Jobs del workflow")
-    env: dict[str, str] | None = Field(
-        None, description="Variables de entorno globales"
+    jobs: dict[str, Job | ReusableWorkflowJob] = Field(
+        default_factory=dict, description="Workflow jobs"
     )
-    defaults: dict[str, Any] | None = Field(
-        None, description="Configuraciones por defecto"
+    env: Env | None = Field(None, description="Workflow environment variables")
+    defaults: Defaults | dict[str, Any] | None = Field(
+        None, description="Default settings"
     )
-    concurrency: str | dict[str, Any] | None = Field(
-        None, description="Control de concurrencia"
+    concurrency: str | Concurrency | dict[str, Any] | None = Field(
+        None, description="Concurrency control"
     )
-    permissions: dict[str, str] | Literal["read-all", "write-all"] | None = Field(
-        None, description="Permisos del workflow"
-    )
+    permissions: (
+        TokenPermissions | dict[str, str] | Literal["read-all", "write-all"] | None
+    ) = Field(None, description="Workflow permissions")
 
-    def add_job(self, job_id: str, job: Job) -> "Workflow":
+    @field_validator("jobs", mode="before")
+    @classmethod
+    def _parse_call_jobs(cls, value: Any) -> Any:
+        # Do not silently discard call-only keys through the legacy Job model.
+        if not isinstance(value, dict):
+            return value
+        return {
+            key: (
+                ReusableWorkflowJob.model_validate(job)
+                if isinstance(job, dict)
+                and {"uses", "with", "with_", "secrets"} & job.keys()
+                else job
+            )
+            for key, job in value.items()
+        }
+
+    def add_job(self, job_id: str, job: Job | ReusableWorkflowJob) -> "Workflow":
         """Add a job to the workflow."""
         self.jobs[job_id] = job
         return self
 
-    def set_env(self, key: str, value: str) -> "Workflow":
+    def set_env(self, key: str, value: EnvValue) -> "Workflow":
         """Set a global environment variable."""
         if self.env is None:
             self.env = {}
@@ -65,17 +87,49 @@ class Workflow(BaseModel):
             },
         }
 
-        if self.env:
+        if self.run_name is not None:
+            workflow_dict["run-name"] = self.run_name
+        if self.cache_mode is not None:
+            workflow_dict["cache-mode"] = self.cache_mode
+        if self.env is not None:
             workflow_dict["env"] = self.env
-        if self.defaults:
-            workflow_dict["defaults"] = self.defaults
-        if self.concurrency:
-            workflow_dict["concurrency"] = self.concurrency
-        if self.permissions:
-            workflow_dict["permissions"] = self.permissions
+        if self.defaults is not None:
+            workflow_dict["defaults"] = (
+                self.defaults.model_dump(by_alias=True, exclude_none=True)
+                if isinstance(self.defaults, Defaults)
+                else self.defaults
+            )
+        if self.concurrency is not None:
+            workflow_dict["concurrency"] = (
+                self.concurrency.model_dump(by_alias=True, exclude_none=True)
+                if isinstance(self.concurrency, Concurrency)
+                else self.concurrency
+            )
+        if self.permissions is not None:
+            workflow_dict["permissions"] = (
+                self.permissions.model_dump(by_alias=True, exclude_none=True)
+                if isinstance(self.permissions, TokenPermissions)
+                else self.permissions
+            )
 
         security = security_comments("github", workflow_dict)
         workflow_dict = annotate_github_actions(workflow_dict)
+
+        # Quote long commands before dumping to avoid plain-scalar folding
+        # introducing trailing spaces without changing the command itself.
+        for job in workflow_dict["jobs"].values():
+            for step in job.get("steps") or []:
+                for field in (
+                    "run",
+                    "if",
+                    "name",
+                    "working-directory",
+                    "timeout-minutes",
+                    "continue-on-error",
+                ):
+                    value = step.get(field)
+                    if isinstance(value, str) and len(value) > 100:
+                        step[field] = DoubleQuotedScalarString(value)
 
         yaml = YAML()
         yaml.default_flow_style = False
@@ -87,9 +141,7 @@ class Workflow(BaseModel):
         yaml.dump(workflow_dict, stream)
         yaml_content = stream.getvalue()
 
-        return "\n".join(
-            ["# Do not modify - Generated with WorkflowForge", *security, yaml_content]
-        )
+        return "\n".join([*generated_header(), *security, yaml_content])
 
     def generate_readme(self) -> str:
         """Generate deterministic README documentation."""
@@ -195,23 +247,24 @@ class Workflow(BaseModel):
     def _serialize_triggers(self) -> str | list[str] | dict[str, Any]:
         """Serialize triggers for YAML output."""
         if isinstance(self.on, list):
-            # Merge multiple triggers into one mapping.
             result: dict[str, Any] = {}
             for trigger in self.on:
-                if hasattr(trigger, "to_dict"):
-                    trigger_dict = trigger.to_dict()
-                    if isinstance(trigger_dict, dict):
-                        # Merge each trigger's dictionary.
-                        for key, value in trigger_dict.items():
-                            if value is None or (isinstance(value, dict) and not value):
-                                result[key] = None
-                            else:
-                                result[key] = value
-                    elif isinstance(trigger_dict, str):
-                        result[trigger_dict] = None
-                elif isinstance(trigger, str):
-                    result[trigger] = None
+                definition = (
+                    trigger.to_dict() if isinstance(trigger, Trigger) else trigger
+                )
+                items = (
+                    definition if isinstance(definition, dict) else {definition: None}
+                )
+                for event, config in items.items():
+                    if event in result:
+                        if event == "schedule" and isinstance(config, list):
+                            result[event].extend(config)
+                            continue
+                        raise ValueError(
+                            "Duplicate workflow trigger; use one definition per event"
+                        )
+                    result[event] = config or None
             return result
-        elif hasattr(self.on, "to_dict"):
+        if hasattr(self.on, "to_dict"):
             return self.on.to_dict()
         return self.on

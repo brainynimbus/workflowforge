@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 
 class Matrix(BaseModel):
@@ -26,16 +26,26 @@ class Matrix(BaseModel):
 class Strategy(BaseModel):
     """Represents execution strategy for jobs."""
 
-    matrix: Matrix | None = Field(None, description="Configuration matrix")
-    fail_fast: bool | None = Field(None, description="Fail fast on error")
-    max_parallel: int | None = Field(None, description="Maximum parallel jobs")
+    model_config = ConfigDict(populate_by_name=True)
+
+    matrix: Matrix | str | None = Field(None, description="Configuration matrix")
+    fail_fast: StrictBool | str | None = Field(
+        None, alias="fail-fast", description="Fail fast on error"
+    )
+    max_parallel: StrictInt | str | None = Field(
+        None, alias="max-parallel", description="Maximum parallel jobs"
+    )
 
     def model_dump(self, **kwargs: Any) -> dict[str, Any]:
         """Serialize strategy."""
         result: dict[str, Any] = {}
 
-        if self.matrix:
-            result["matrix"] = self.matrix.model_dump(**kwargs)
+        if self.matrix is not None:
+            result["matrix"] = (
+                self.matrix.model_dump(**kwargs)
+                if isinstance(self.matrix, Matrix)
+                else self.matrix
+            )
         if self.fail_fast is not None:
             result["fail-fast"] = self.fail_fast
         if self.max_parallel is not None:
@@ -51,9 +61,9 @@ def matrix(**variables: Any) -> Matrix:
 
 
 def strategy(
-    matrix: Matrix | None = None,
-    fail_fast: bool | None = None,
-    max_parallel: int | None = None,
+    matrix: Matrix | str | None = None,
+    fail_fast: bool | str | None = None,
+    max_parallel: int | str | None = None,
 ) -> Strategy:
     """Create a Strategy conveniently."""
     return Strategy(matrix=matrix, fail_fast=fail_fast, max_parallel=max_parallel)

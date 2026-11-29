@@ -24,7 +24,7 @@ def test_buildspec_with_phases():
     spec.set_build_phase(build_phase)
 
     yaml_output = spec.to_yaml()
-    assert "# Do not modify - Generated with WorkflowForge" in yaml_output
+    assert "# Automatically generated. Do not edit manually." in yaml_output
 
     parsed = yaml.safe_load(yaml_output.split("\n", 1)[1])  # Skip comment
     assert "phases" in parsed

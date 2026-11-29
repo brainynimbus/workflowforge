@@ -17,7 +17,7 @@ def test_jenkins_pipeline_with_stages():
     jp.add_stage(build_stage)
 
     jenkinsfile = jp.to_jenkinsfile()
-    assert "// Do not modify - Generated with WorkflowForge" in jenkinsfile
+    assert "// Automatically generated. Do not edit manually." in jenkinsfile
     assert "stage('Build')" in jenkinsfile
     assert "echo 'Building'" in jenkinsfile
 

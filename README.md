@@ -1,4 +1,10 @@
-# WorkflowForge 🔨
+# WorkflowForge
+
+![WorkflowForge logo](assets/workflowforge-color.svg)
+
+**Official website:** [WorkflowForge](https://brainynimbus.github.io/workflowforge-website/)
+
+[GitHub Actions parity and typed execution reference](docs/github-actions-parity.md)
 
 ## 📊 Project Status
 
@@ -12,6 +18,8 @@
 [![Ruff][ruff-badge]][ruff-url]
 [![Security][security-badge]][security-url]
 [![Maintained by Brainy Nimbus][maintained-badge]][maintained-url]
+[![Documentation][docs-badge]][docs-url]
+[![Buy Me a Coffee][coffee-badge]][coffee-url]
 
 A robust and flexible library for creating GitHub Actions workflows, Azure DevOps pipelines, Jenkins pipelines, and AWS CodeBuild BuildSpecs programmatically in Python.
 
@@ -84,6 +92,10 @@ workflowforge compile pipelines/ci.py
 workflowforge compile pipelines/
 workflowforge compile pipelines/ --recursive --output-dir generated/
 ```
+
+Generated pipelines begin with the WorkflowForge ASCII anvil and an English
+provenance comment. Edit the Python source and recompile instead of editing
+the generated YAML or Jenkinsfile manually.
 
 Outputs default to the source directory. With `--output-dir`, relative
 subdirectories are preserved. GitHub Actions and Azure DevOps use the source
@@ -172,6 +184,7 @@ YAML/Jenkinsfile header comments. Direct serialization also emits
 | SEC005 | Explicit privileged Docker/Podman commands, GitHub container options, Jenkins Docker inside options  |
 | SEC006 | Direct curl/wget-to-shell pipelines                                                                  |
 | SEC007 | Recognized curl, wget, Git and environment TLS verification bypasses                                 |
+| SEC008 | Explicit write-capable GitHub cache modes on potentially low-trust triggers                          |
 
 The checks do not execute scripts, resolve expressions, query external systems,
 or scan arbitrary source files. Recognized shell runtime substitutions and composed variable references are
@@ -283,6 +296,13 @@ print(workflow.to_yaml())
 workflow.save(".github/workflows/hello.yml", generate_readme=True, generate_diagram=True)
 # Creates: hello.yml + hello_README.md + My_Workflow.png
 ```
+
+### Reusable workflows
+
+Use typed inputs, outputs and secrets with `on_workflow_call()` and invoke
+the reusable workflow with `call_workflow()`. See the
+[GitHub Actions parity inventory](docs/github-actions-parity.md) for examples,
+supported features, security guidance and remaining gaps.
 
 ### Jenkins Pipeline Usage
 
@@ -586,6 +606,10 @@ python_ci_template(python_versions=versions)
 python_ci_template_azure(python_versions=versions)
 ```
 
+[coffee-badge]: https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black
+[coffee-url]: https://buymeacoffee.com/kenkogeek
+[docs-badge]: https://img.shields.io/badge/docs-WorkflowForge-blue?style=flat
+[docs-url]: https://brainynimbus.github.io/workflowforge-website/
 [license-badge]: https://img.shields.io/badge/License-AGPL--3.0-blue.svg
 [license-url]: https://www.gnu.org/licenses/agpl-3.0.html
 [maintained-badge]: https://img.shields.io/badge/maintained%20by-Brainy%20Nimbus-8A2BE2?style=flat

@@ -3,20 +3,32 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
+
+from .execution import Env
 
 
-class Step(BaseModel, ABC):
-    """Abstract base class for steps."""
+class StepOptions(BaseModel):
+    """Shared step settings, separate from action input parameters."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     name: str | None = Field(None, description="Step name")
     id: str | None = Field(None, description="Unique step ID")
-    if_condition: str | None = Field(
+    if_condition: StrictBool | str | None = Field(
         None, alias="if", description="Condition to execute step"
     )
-    continue_on_error: bool | None = Field(None, description="Continue on error")
-    timeout_minutes: int | None = Field(None, description="Timeout in minutes")
-    env: dict[str, Any] | None = Field(None, description="Step environment variables")
+    continue_on_error: StrictBool | str | None = Field(
+        None, alias="continue-on-error", description="Continue on error"
+    )
+    timeout_minutes: StrictInt | str | None = Field(
+        None, alias="timeout-minutes", description="Timeout in minutes"
+    )
+    env: Env | None = Field(None, description="Step environment variables")
+
+
+class Step(StepOptions, ABC):
+    """Abstract base class for executable steps."""
 
     @abstractmethod
     def to_dict(self) -> dict[str, Any]:
@@ -27,25 +39,27 @@ class ActionStep(Step):
     """Step that executes an action."""
 
     uses: str = Field(..., description="Action to use")
-    with_params: dict[str, Any] | None = Field(None, description="Action parameters")
+    with_params: dict[str, Any] | None = Field(
+        None, alias="with", description="Action parameters"
+    )
 
     def to_dict(self) -> dict[str, Any]:
         """Convert ActionStep to dictionary."""
         result: dict[str, Any] = {"uses": self.uses}
 
-        if self.name:
+        if self.name is not None:
             result["name"] = self.name
-        if self.id:
+        if self.id is not None:
             result["id"] = self.id
-        if self.if_condition:
+        if self.if_condition is not None:
             result["if"] = self.if_condition
         if self.continue_on_error is not None:
             result["continue-on-error"] = self.continue_on_error
         if self.timeout_minutes is not None:
             result["timeout-minutes"] = self.timeout_minutes
-        if self.env:
+        if self.env is not None:
             result["env"] = self.env
-        if self.with_params:
+        if self.with_params is not None:
             result["with"] = self.with_params
 
         return result
@@ -64,21 +78,21 @@ class RunStep(Step):
         """Convert RunStep to dictionary."""
         result: dict[str, Any] = {"run": self.run}
 
-        if self.name:
+        if self.name is not None:
             result["name"] = self.name
-        if self.id:
+        if self.id is not None:
             result["id"] = self.id
-        if self.if_condition:
+        if self.if_condition is not None:
             result["if"] = self.if_condition
         if self.continue_on_error is not None:
             result["continue-on-error"] = self.continue_on_error
         if self.timeout_minutes is not None:
             result["timeout-minutes"] = self.timeout_minutes
-        if self.env:
+        if self.env is not None:
             result["env"] = self.env
-        if self.shell:
+        if self.shell is not None:
             result["shell"] = self.shell
-        if self.working_directory:
+        if self.working_directory is not None:
             result["working-directory"] = self.working_directory
 
         return result
@@ -89,13 +103,43 @@ def action(
     uses: str,
     name: str | None = None,
     with_: dict[str, Any] | None = None,
+    *,
+    step_options: StepOptions | None = None,
     **kwargs: Any,
 ) -> ActionStep:
-    """Create an ActionStep conveniently."""
+    """Create an action step, keeping legacy keyword arguments as action inputs."""
+    if with_ is not None and kwargs:
+        raise ValueError("Use with_ or keyword action inputs, not both")
     with_params = with_ if with_ is not None else (kwargs if kwargs else None)
-    return ActionStep(uses=uses, name=name, with_params=with_params)
+    fields = (
+        step_options.model_dump(exclude_none=True) if step_options is not None else {}
+    )
+    if name is not None:
+        fields["name"] = name
+    return ActionStep(uses=uses, with_params=with_params, **fields)
 
 
-def run(command: str, name: str | None = None, shell: str | None = None) -> RunStep:
-    """Create a RunStep conveniently."""
-    return RunStep(run=command, name=name, shell=shell)  # nosec B604
+def run(
+    command: str,
+    name: str | None = None,
+    shell: str | None = None,
+    *,
+    id: str | None = None,
+    if_condition: bool | str | None = None,
+    env: Env | None = None,
+    timeout_minutes: int | str | None = None,
+    continue_on_error: bool | str | None = None,
+    working_directory: str | None = None,
+) -> RunStep:
+    """Create a run step with native execution settings."""
+    return RunStep(
+        run=command,
+        name=name,
+        shell=shell,
+        id=id,
+        if_condition=if_condition,
+        env=env,
+        timeout_minutes=timeout_minutes,
+        continue_on_error=continue_on_error,
+        working_directory=working_directory,
+    )  # nosec B604

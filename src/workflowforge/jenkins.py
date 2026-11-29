@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from .documentation import generate_workflow_readme
+from .generated_header import generated_header
 from .pinning import (
     check_image,
     check_jenkins_step,
@@ -141,7 +142,7 @@ class JenkinsPipeline(BaseModel):
         lines = []
 
         # WorkflowForge comment
-        lines.append("// Do not modify - Generated with WorkflowForge")
+        lines.extend(generated_header("//"))
         lines.extend(security_comments("jenkins", self.model_dump(), "//"))
         lines.append("")
 

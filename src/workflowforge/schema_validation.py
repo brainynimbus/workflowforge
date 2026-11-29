@@ -4,6 +4,16 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
+from .control_validation import validate_job_controls, validate_step_controls
+from .execution_validation import validate_execution
+from .reusable_validation import (
+    validate_cache_mode,
+    validate_call_job,
+    validate_call_trigger,
+    validate_concurrency,
+)
+from .trigger_validation import validate_trigger_options
+
 # Keep validation lightweight by covering common GitHub Actions fields.
 GITHUB_ACTIONS_SCHEMA = {
     "required_fields": ["name", "on", "jobs"],
@@ -20,6 +30,7 @@ GITHUB_ACTIONS_SCHEMA = {
         "fork",
         "gollum",
         "issues",
+        "image_version",
         "issue_comment",
         "label",
         "merge_group",
@@ -46,6 +57,7 @@ GITHUB_ACTIONS_SCHEMA = {
         "workflow_run",
     ],
     "valid_job_fields": [
+        "cache-mode",
         "concurrency",
         "container",
         "continue-on-error",
@@ -60,6 +72,7 @@ GITHUB_ACTIONS_SCHEMA = {
         "runs-on",
         "secrets",
         "services",
+        "snapshot",
         "steps",
         "strategy",
         "timeout-minutes",
@@ -105,7 +118,14 @@ def validate_github_actions_schema(workflow_dict: dict[str, Any]) -> list[str]:
             if trigger not in GITHUB_ACTIONS_SCHEMA["valid_triggers"]:
                 errors.append(f"Invalid trigger: {trigger}")
 
+    errors.extend(validate_trigger_options(on_value))
+    errors.extend(validate_execution(workflow_dict, "$"))
+    errors.extend(validate_cache_mode(workflow_dict, "$"))
     jobs = workflow_dict.get("jobs")
+    if isinstance(on_value, dict) and "workflow_call" in on_value:
+        errors.extend(validate_call_trigger(on_value["workflow_call"], jobs))
+    if "concurrency" in workflow_dict:
+        errors.extend(validate_concurrency(workflow_dict["concurrency"], "concurrency"))
     if not isinstance(jobs, dict):
         if jobs is not None:
             errors.append("'jobs' must be a mapping of job definitions")
@@ -120,6 +140,17 @@ def validate_github_actions_schema(workflow_dict: dict[str, Any]) -> list[str]:
             errors.append(
                 f"Job '{job_name}' must define either 'runs-on' or 'uses' for reusable workflows"
             )
+
+        path = f"jobs.{job_name}"
+        errors.extend(validate_call_job(job_config, path))
+        errors.extend(validate_execution(job_config, path, job=True))
+        if "concurrency" in job_config:
+            errors.extend(
+                validate_concurrency(
+                    job_config["concurrency"], f"{path}.concurrency", job_level=True
+                )
+            )
+        errors.extend(validate_job_controls(job_config, path))
 
         for field in job_config.keys():
             if field not in GITHUB_ACTIONS_SCHEMA["valid_job_fields"]:
@@ -144,6 +175,7 @@ def validate_github_actions_schema(workflow_dict: dict[str, Any]) -> list[str]:
                     f"Step {index} in job '{job_name}' must include either 'uses' or 'run'"
                 )
 
+            errors.extend(validate_step_controls(step, f"{path}.steps[{index}]"))
             for field in step.keys():
                 if field not in GITHUB_ACTIONS_SCHEMA["valid_step_fields"]:
                     errors.append(
