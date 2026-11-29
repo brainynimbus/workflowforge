@@ -53,9 +53,9 @@ _RUNTIME_REFERENCE = re.compile(
 )
 # Preserve raw word spelling alongside the decoded shell argument.
 _SHELL_WORD = re.compile(
-    r"""(?P<space>[^\S\n]+)|(?P<comment>\#.*)|(?P<operator>[|&;]+|\n)|"""
+    r"""(?P<space>[^\S\n]+)|(?P<comment>\#.*)|(?P<heredoc><<-?(?!<))|(?P<redirect><<<|<)|(?P<operator>[|&;]+|\n)|"""
     r"""(?P<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|"""
-    r"""\$\([^()\n]*\)|[^\s'"\\|&;])+ )""",
+    r"""\$\([^()\n]*\)|[^\s'"\\|&;<])+ )""",
     re.VERBOSE,
 )
 
@@ -200,12 +200,17 @@ class _Scan:
         previous = ""
         segment: list[tuple[str, str]] = []
         position = 0
+        heredocs: list[tuple[str, bool]] = []
+        delimiter: bool | None = None
         while position < len(script):
             match = _SHELL_WORD.match(script, position)
             if match is None:
                 return
             position = match.end()
             if match.lastgroup == "comment":
+                continue
+            if match.lastgroup == "heredoc":
+                delimiter = match.group() == "<<-"
                 continue
             if match.lastgroup == "operator":
                 operator = match.group()
@@ -214,13 +219,30 @@ class _Scan:
                     self.add("SEC006", location)
                 previous = command if operator == "|" else ""
                 segment = []
+                if operator == "\n" and heredocs:
+                    for end, strip_tabs in heredocs:
+                        while position < len(script):
+                            line_end = script.find("\n", position)
+                            if line_end < 0:
+                                line_end = len(script)
+                            line = script[position:line_end]
+                            position = min(line_end + 1, len(script))
+                            if (line.lstrip("\t") if strip_tabs else line) == end:
+                                break
+                        else:
+                            return
+                    heredocs.clear()
             elif match.lastgroup == "word":
                 raw = match.group()
                 try:
                     decoded = " ".join(shlex.split(raw))
                 except ValueError:
                     return
-                segment.append((decoded, raw))
+                if delimiter is not None:
+                    heredocs.append((decoded, delimiter))
+                    delimiter = None
+                else:
+                    segment.append((decoded, raw))
         command = self._shell_segment(segment, location)
         if previous in _DOWNLOADERS and command in _SHELLS:
             self.add("SEC006", location)
