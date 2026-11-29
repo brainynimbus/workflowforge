@@ -54,6 +54,7 @@ class TokenPermissions(_NativeConfig):
     id_token: WriteAccess | None = Field(None, alias="id-token")
     issues: Access | None = None
     discussions: Access | None = None
+    models: Literal["read", "none"] | None = None
     packages: Access | None = None
     pages: Access | None = None
     pull_requests: Access | None = Field(None, alias="pull-requests")

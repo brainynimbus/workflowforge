@@ -415,3 +415,62 @@ def test_review_container_expression_contexts(container):
             {"container": container}, "jobs.build", job=True
         )
     )
+
+
+@pytest.mark.parametrize("access", ["read", "none"])
+@pytest.mark.parametrize("typed", [True, False])
+def test_models_permission_roundtrip(access, typed, tmp_path):
+    permissions = gh.TokenPermissions(models=access) if typed else {"models": access}
+    model = workflow(
+        gh.job(runs_on="ubuntu-latest", permissions=permissions),
+        permissions=permissions,
+    )
+    model.add_job(
+        "call",
+        gh.call_workflow("./.github/workflows/reusable.yml", permissions=permissions),
+    )
+    model.validate().require_valid(include_warnings=True)
+    data = YAML(typ="safe").load(model.to_yaml())
+    expected = {"models": access}
+    assert data["permissions"] == expected
+    assert data["jobs"]["build"]["permissions"] == expected
+    assert data["jobs"]["call"]["permissions"] == expected
+    path = tmp_path / "models.yml"
+    model.save(str(path), strict=True, generate_diagram=False)
+    assert YAML(typ="safe").load(path.read_text()) == data
+
+
+@pytest.mark.parametrize("access", ["write", "admin", ""])
+def test_models_permission_invalid_typed(access):
+    from pydantic import ValidationError as ModelError
+
+    with pytest.raises(ModelError):
+        gh.TokenPermissions(models=access)
+
+
+@pytest.mark.parametrize("scope", ["workflow", "job", "call"])
+@pytest.mark.parametrize("permission", [{"models": "write"}, {"unknown-scope": "read"}])
+def test_models_permission_invalid_legacy(scope, permission, tmp_path):
+    from workflowforge import ValidationError
+
+    model = workflow(gh.job(runs_on="ubuntu-latest"))
+    if scope == "workflow":
+        model.permissions = permission
+    elif scope == "job":
+        model.jobs["build"].permissions = permission
+    else:
+        model.add_job(
+            "call",
+            gh.call_workflow(
+                "./.github/workflows/reusable.yml", permissions=permission
+            ),
+        )
+    result = model.validate()
+    assert not result.is_valid
+    assert any(
+        "unsupported permission or access level" in d.message for d in result.errors
+    )
+    target = tmp_path / "invalid.yml"
+    with pytest.raises(ValidationError):
+        model.save(str(target), strict=True, generate_diagram=False)
+    assert not target.exists()

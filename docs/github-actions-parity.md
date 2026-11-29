@@ -140,12 +140,17 @@ provides name and version glob filters; event delivery remains unverified.
 ## Typed execution configuration
 
 Use RunnerSelection for runner groups and labels, RunnerSnapshot for custom
-image generation, TokenPermissions for granular token access, Defaults and
+image generation, TokenPermissions for granular token access (including
+GitHub Models with read or none), Defaults and
 RunDefaults for shell settings, and JobContainer and ServiceContainer for
 container configuration. RegistryCredentials accepts secret references.
 Existing native mapping forms remain supported. Scalar environment values
 preserve their native YAML types. Environment supports an optional deployment
 boolean or expression; custom deployment protection rules require a deployment.
+
+See [GitHub Models in Actions](https://github.com/skills/ai-in-actions/blob/main/.github/steps/1-step.md)
+for the models permission. The offline validator rejects models: write and
+unknown scopes in legacy mappings as well as typed configurations.
 
 See the official [custom image reference](https://docs.github.com/en/actions/how-tos/manage-runners/larger-runners/use-custom-images)
 and [deployment reference](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments).

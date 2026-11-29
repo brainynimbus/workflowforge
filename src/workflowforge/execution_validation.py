@@ -56,7 +56,7 @@ def _permissions(value: Any, path: str) -> list[str]:
         allowed = {"read", "write", "none"}
         if key in ("id-token", "copilot-requests"):
             allowed.remove("read")
-        elif key == "vulnerability-alerts":
+        elif key in ("models", "vulnerability-alerts"):
             allowed.remove("write")
         if (
             key not in _PERMISSION_NAMES
