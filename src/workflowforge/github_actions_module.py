@@ -19,16 +19,25 @@ from .secrets import github_context, GitHubContext, Secret, secret, Variable, va
 from .step import action, ActionStep, run, RunStep, Step
 from .strategy import Matrix, matrix, Strategy, strategy
 from .triggers import (
+    ActivityTrigger,
+    DispatchInput,
+    MergeGroupTrigger,
+    on_event,
+    on_merge_group,
     on_pull_request,
+    on_pull_request_target,
     on_push,
     on_release,
     on_schedule,
     on_workflow_dispatch,
+    on_workflow_run,
+    PullRequestTargetTrigger,
     PullRequestTrigger,
     PushTrigger,
     ReleaseTrigger,
     ScheduleTrigger,
     WorkflowDispatchTrigger,
+    WorkflowRunTrigger,
 )
 from .workflow import Workflow
 
@@ -46,6 +55,15 @@ __all__ = [
     "Job",
     "ReusableWorkflowJob",
     "WorkflowCallTrigger",
+    "ActivityTrigger",
+    "DispatchInput",
+    "MergeGroupTrigger",
+    "PullRequestTargetTrigger",
+    "WorkflowRunTrigger",
+    "on_event",
+    "on_merge_group",
+    "on_pull_request_target",
+    "on_workflow_run",
     "WorkflowCallInput",
     "WorkflowCallOutput",
     "WorkflowCallSecret",

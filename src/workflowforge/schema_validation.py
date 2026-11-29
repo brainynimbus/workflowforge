@@ -11,6 +11,7 @@ from .reusable_validation import (
     validate_concurrency,
 )
 from .reusable_workflows import is_expression
+from .trigger_validation import validate_trigger_options
 
 # Keep validation lightweight by covering common GitHub Actions fields.
 GITHUB_ACTIONS_SCHEMA = {
@@ -28,6 +29,7 @@ GITHUB_ACTIONS_SCHEMA = {
         "fork",
         "gollum",
         "issues",
+        "image_version",
         "issue_comment",
         "label",
         "merge_group",
@@ -114,6 +116,7 @@ def validate_github_actions_schema(workflow_dict: dict[str, Any]) -> list[str]:
             if trigger not in GITHUB_ACTIONS_SCHEMA["valid_triggers"]:
                 errors.append(f"Invalid trigger: {trigger}")
 
+    errors.extend(validate_trigger_options(on_value))
     errors.extend(validate_cache_mode(workflow_dict, "$"))
     jobs = workflow_dict.get("jobs")
     if isinstance(on_value, dict) and "workflow_call" in on_value:

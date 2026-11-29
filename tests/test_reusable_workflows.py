@@ -375,8 +375,9 @@ def test_call_strategy_native_aliases():
     ],
 )
 def test_cache_mode_security(event, workflow_mode, job_mode, expected_location):
+    event_config = {"workflows": ["CI"]} if event == "workflow_run" else {}
     workflow = gh.workflow(
-        name="Cache access", on={event: {}}, cache_mode=workflow_mode
+        name="Cache access", on={event: event_config}, cache_mode=workflow_mode
     ).add_job(
         "call",
         gh.call_workflow("./.github/workflows/build.yml", cache_mode=job_mode),

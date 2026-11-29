@@ -375,16 +375,20 @@ def _github(data: dict[str, Any], scan: _Scan) -> None:
         }
         for event in event_names
     )
-    call = events.get("workflow_call") if isinstance(events, dict) else None
-    declarations = call.get("inputs") if isinstance(call, dict) else None
-    if isinstance(declarations, dict):
-        for name, declaration in declarations.items():
-            if isinstance(name, str) and isinstance(declaration, dict):
-                scan.credential(
-                    name,
-                    declaration.get("default"),
-                    f"on.workflow_call.inputs.{name}.default",
-                )
+    if isinstance(events, dict):
+        for event in ("workflow_call", "workflow_dispatch"):
+            config = events.get(event)
+            declarations = config.get("inputs") if isinstance(config, dict) else None
+            if not isinstance(declarations, dict):
+                continue
+            for name, declaration in declarations.items():
+                if isinstance(name, str) and isinstance(declaration, dict):
+                    path = f"on.{event}.inputs.{name}"
+                    scan.credential(name, declaration.get("default"), f"{path}.default")
+                    options = declaration.get("options")
+                    if event == "workflow_dispatch" and isinstance(options, list):
+                        for index, value in enumerate(options):
+                            scan.credential(name, value, f"{path}.options[{index}]")
     for name, job in data.get("jobs", {}).items():
         path = f"jobs.{name}"
         if low_trust and job.get("cache-mode", data.get("cache-mode")) in (

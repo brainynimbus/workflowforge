@@ -7,6 +7,7 @@ action metadata, not repository administration or runner provisioning.
 The official references are:
 
 - [Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+- [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
 - [Reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
 - [Context availability](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts)
 - [Dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
@@ -15,53 +16,53 @@ The official references are:
 A covered item must have an explicit Python API, native serialization and
 automated evidence. Partial support does not count as complete. Related
 subfields are grouped by configuration capability, not counted independently
-to inflate coverage. The status below is an initial inventory, not a claim
+to inflate coverage. The status below is an evolving inventory, not a claim
 of 90% parity or live GitHub certification.
 
-| Capability                                    | Status  | Evidence or remaining work                       |
-| --------------------------------------------- | ------- | ------------------------------------------------ |
-| Workflow name and run name                    | Covered | Workflow, reusable tests                         |
-| Push branch, tag and path filters             | Partial | Typed fields; exclusion conflicts not validated  |
-| Pull request activity and filters             | Partial | Target and merge-group typed events missing      |
-| Schedule                                      | Partial | Timezone and multiple schedules                  |
-| Manual dispatch                               | Partial | Typed input definitions needed                   |
-| Release events                                | Covered | ReleaseTrigger, schema tests                     |
-| Other activity events                         | Partial | Generic typed event model needed                 |
-| Workflow run trigger                          | Missing | Typed configuration                              |
-| Reusable workflow declaration                 | Covered | WorkflowCallTrigger, reusable tests              |
-| Reusable typed inputs                         | Covered | WorkflowCallInput, reusable tests                |
-| Reusable secret declarations                  | Covered | WorkflowCallSecret, reusable tests               |
-| Reusable outputs                              | Covered | WorkflowCallOutput, reusable tests               |
-| Reusable workflow call                        | Covered | ReusableWorkflowJob, reusable tests              |
-| Calling inputs and named or inherited secrets | Covered | ReusableWorkflowJob, reusable tests              |
-| Job dependencies                              | Covered | Job, ReusableWorkflowJob, validation tests       |
-| Job display name                              | Covered | Job, ReusableWorkflowJob, reusable tests         |
-| Job conditions                                | Partial | Full expression validation outside this scope    |
-| Runner labels and groups                      | Partial | Group selection and mapping syntax               |
-| Runner snapshots                              | Missing | Typed snapshot configuration                     |
-| Environments                                  | Partial | Native options and expressions                   |
-| Workflow and job concurrency                  | Covered | Concurrency, reusable tests                      |
-| Workflow and job cache access                 | Covered | Cache modes, SEC008, reusable tests              |
-| Workflow and job permissions                  | Partial | Typed permission vocabulary                      |
-| Workflow and job environment                  | Partial | Scalar and expression variants                   |
-| Workflow and job defaults                     | Partial | Typed shell and working directory                |
-| Job outputs                                   | Covered | Job.set_output, reusable tests                   |
-| Run and action steps                          | Partial | Rich factory arguments and expression variants   |
-| Step IDs and names                            | Covered | Step, provider tests                             |
-| Step conditions and environment               | Partial | Full expression variants                         |
-| Step and job timeouts                         | Partial | Limits and expression variants                   |
-| Step and job continue-on-error                | Partial | Expression support                               |
-| Static and dynamic matrices                   | Covered | Matrix, Strategy, reusable tests                 |
-| Matrix include and exclude                    | Covered | Matrix, provider tests                           |
-| Matrix fail-fast and max-parallel             | Partial | Expression variants                              |
-| Job containers                                | Partial | Typed native configuration                       |
-| Service containers                            | Partial | Typed command, entrypoint and options            |
-| Background, wait, cancel and parallel steps   | Missing | Typed execution controls                         |
-| Composite action metadata                     | Missing | Separate metadata artifact                       |
-| JavaScript and Docker action metadata         | Missing | Separate metadata artifacts                      |
-| Cross-workflow contract verification          | Missing | Resolve inputs, outputs, secrets and access caps |
+| Capability                                    | Status  | Evidence or remaining work                          |
+| --------------------------------------------- | ------- | --------------------------------------------------- |
+| Workflow name and run name                    | Covered | Workflow, reusable tests                            |
+| Push branch, tag and path filters             | Covered | Native filters, conflict and serialization tests    |
+| Pull request activity and filters             | Covered | PR, PR target and merge group; trigger tests        |
+| Schedule                                      | Covered | Multiple cron entries and timezone; trigger tests   |
+| Manual dispatch                               | Covered | DispatchInput and validation tests                  |
+| Release events                                | Covered | ReleaseTrigger, schema tests                        |
+| Other activity events                         | Partial | Typed ActivityTrigger; image_version filters remain |
+| Workflow run trigger                          | Covered | WorkflowRunTrigger; required names and filters      |
+| Reusable workflow declaration                 | Covered | WorkflowCallTrigger, reusable tests                 |
+| Reusable typed inputs                         | Covered | WorkflowCallInput, reusable tests                   |
+| Reusable secret declarations                  | Covered | WorkflowCallSecret, reusable tests                  |
+| Reusable outputs                              | Covered | WorkflowCallOutput, reusable tests                  |
+| Reusable workflow call                        | Covered | ReusableWorkflowJob, reusable tests                 |
+| Calling inputs and named or inherited secrets | Covered | ReusableWorkflowJob, reusable tests                 |
+| Job dependencies                              | Covered | Job, ReusableWorkflowJob, validation tests          |
+| Job display name                              | Covered | Job, ReusableWorkflowJob, reusable tests            |
+| Job conditions                                | Partial | Full expression validation outside this scope       |
+| Runner labels and groups                      | Partial | Group selection and mapping syntax                  |
+| Runner snapshots                              | Missing | Typed snapshot configuration                        |
+| Environments                                  | Partial | Native options and expressions                      |
+| Workflow and job concurrency                  | Covered | Concurrency, reusable tests                         |
+| Workflow and job cache access                 | Covered | Cache modes, SEC008, reusable tests                 |
+| Workflow and job permissions                  | Partial | Typed permission vocabulary                         |
+| Workflow and job environment                  | Partial | Scalar and expression variants                      |
+| Workflow and job defaults                     | Partial | Typed shell and working directory                   |
+| Job outputs                                   | Covered | Job.set_output, reusable tests                      |
+| Run and action steps                          | Partial | Rich factory arguments and expression variants      |
+| Step IDs and names                            | Covered | Step, provider tests                                |
+| Step conditions and environment               | Partial | Full expression variants                            |
+| Step and job timeouts                         | Partial | Limits and expression variants                      |
+| Step and job continue-on-error                | Partial | Expression support                                  |
+| Static and dynamic matrices                   | Covered | Matrix, Strategy, reusable tests                    |
+| Matrix include and exclude                    | Covered | Matrix, provider tests                              |
+| Matrix fail-fast and max-parallel             | Partial | Expression variants                                 |
+| Job containers                                | Partial | Typed native configuration                          |
+| Service containers                            | Partial | Typed command, entrypoint and options               |
+| Background, wait, cancel and parallel steps   | Missing | Typed execution controls                            |
+| Composite action metadata                     | Missing | Separate metadata artifact                          |
+| JavaScript and Docker action metadata         | Missing | Separate metadata artifacts                         |
+| Cross-workflow contract verification          | Missing | Resolve inputs, outputs, secrets and access caps    |
 
-The initial inventory has 16 covered items out of 40 (40.0%). Partial and
+The current inventory has 21 covered items out of 40 (52.5%). Partial and
 missing items remain open. This is a conservative configuration inventory,
 not a percentage of every GitHub feature.
 
@@ -109,3 +110,29 @@ Long shell commands are emitted using a quoted YAML scalar to avoid
 artificial trailing spaces when wrapping plain scalars. Regression tests
 compare the parsed command to the original string. See
 [YAML 1.2.2 scalar styles](https://yaml.org/spec/1.2.2/#73-flow-scalar-styles).
+
+## Typed event triggers
+
+The trigger API now supports complete push filters, pull request and target
+filters, merge queue filters, named upstream workflow runs, multiple scheduled
+entries with optional IANA timezone names, and typed manual dispatch inputs.
+Existing dictionary-based dispatch declarations remain supported. The generic
+activity trigger supports documented repository event names and activity
+types, including issue field and status changes (availability of preview
+features depends on the GitHub account).
+
+The offline validator checks mutually exclusive filters, positive patterns,
+event-specific activity types, required workflow names, schedule structure,
+and input defaults and choices. The dispatch limit is 25 input properties.
+Duplicate event definitions are rejected rather than silently overwriting
+earlier definitions; repeated schedule definitions are combined in order.
+Credential-like literal dispatch defaults and choices produce SEC004
+diagnostics without including their values.
+
+Validation does not evaluate glob matching, fully parse cron expressions,
+resolve timezones, simulate event delivery, or enforce runtime payload
+size and account-specific feature availability. The new trigger
+configurations are verified locally; event delivery on the GitHub service
+has not been certified for this increment. Default-branch-only events are
+not triggered by the feature branch smoke test. The remaining image_version
+name/version filter model is tracked as partial support.

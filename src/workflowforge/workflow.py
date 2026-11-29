@@ -230,23 +230,24 @@ class Workflow(BaseModel):
     def _serialize_triggers(self) -> str | list[str] | dict[str, Any]:
         """Serialize triggers for YAML output."""
         if isinstance(self.on, list):
-            # Merge multiple triggers into one mapping.
             result: dict[str, Any] = {}
             for trigger in self.on:
-                if hasattr(trigger, "to_dict"):
-                    trigger_dict = trigger.to_dict()
-                    if isinstance(trigger_dict, dict):
-                        # Merge each trigger's dictionary.
-                        for key, value in trigger_dict.items():
-                            if value is None or (isinstance(value, dict) and not value):
-                                result[key] = None
-                            else:
-                                result[key] = value
-                    elif isinstance(trigger_dict, str):
-                        result[trigger_dict] = None
-                elif isinstance(trigger, str):
-                    result[trigger] = None
+                definition = (
+                    trigger.to_dict() if isinstance(trigger, Trigger) else trigger
+                )
+                items = (
+                    definition if isinstance(definition, dict) else {definition: None}
+                )
+                for event, config in items.items():
+                    if event in result:
+                        if event == "schedule" and isinstance(config, list):
+                            result[event].extend(config)
+                            continue
+                        raise ValueError(
+                            "Duplicate workflow trigger; use one definition per event"
+                        )
+                    result[event] = config or None
             return result
-        elif hasattr(self.on, "to_dict"):
+        if hasattr(self.on, "to_dict"):
             return self.on.to_dict()
         return self.on
