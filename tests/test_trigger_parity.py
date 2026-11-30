@@ -3,8 +3,8 @@
 import pytest
 from ruamel.yaml import YAML
 
-from workflowforge import github_actions as gh
 from workflowforge import ValidationError
+from workflowforge import github_actions as gh
 from workflowforge.trigger_validation import validate_trigger_options
 
 

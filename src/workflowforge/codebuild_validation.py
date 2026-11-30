@@ -1,8 +1,8 @@
 """Offline validation of CodeBuild buildspec extensions."""
 
-from graphlib import CycleError, TopologicalSorter
 import re
-from typing import Any, get_args, Literal
+from graphlib import CycleError, TopologicalSorter
+from typing import Any, Literal, get_args
 
 ReportFormat = Literal[
     "CUCUMBERJSON",
@@ -90,7 +90,7 @@ def validate_codebuild_extensions(data: dict[str, Any]) -> list[tuple[str, str]]
         if "on-failure" in config:
             action = config["on-failure"]
             if action.upper() not in ("ABORT", "CONTINUE", "RETRY"):
-                match = re.fullmatch(r"RETRY-(.+)", action, re.I | re.S)
+                match = re.fullmatch(r"RETRY-(.+)", action, re.IGNORECASE | re.DOTALL)
                 if not match:
                     error(f"{path}.on-failure", "Unsupported phase failure action")
                 else:

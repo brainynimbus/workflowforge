@@ -283,13 +283,16 @@ from workflowforge import github_actions
 
 # Create workflow using snake_case functions
 workflow = github_actions.workflow(
-    name="My Workflow",
-    on=github_actions.on_push(branches=["main"])
+    name="My Workflow", on=github_actions.on_push(branches=["main"])
 )
 
 # Create job
 job = github_actions.job(runs_on="ubuntu-latest")
-job.add_step(github_actions.action("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", name="Checkout"))
+job.add_step(
+    github_actions.action(
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", name="Checkout"
+    )
+)
 job.add_step(github_actions.run("echo 'Hello World!'", name="Say Hello"))
 
 # Add job to workflow
@@ -299,7 +302,9 @@ workflow.add_job("hello", job)
 print(workflow.to_yaml())
 
 # Save with documentation and diagram
-workflow.save(".github/workflows/hello.yml", generate_readme=True, generate_diagram=True)
+workflow.save(
+    ".github/workflows/hello.yml", generate_readme=True, generate_diagram=True
+)
 # Creates: hello.yml + hello_README.md + My_Workflow.png
 ```
 
@@ -437,9 +442,9 @@ job = gh.job(
     strategy=gh.strategy(
         matrix=gh.matrix(
             python_version=["3.13", "3.14", "3.15"],
-            os=["ubuntu-latest", "windows-latest"]
+            os=["ubuntu-latest", "windows-latest"],
         )
-    )
+    ),
 )
 ```
 
@@ -453,8 +458,8 @@ workflow = gh.workflow(
     on=[
         gh.on_push(branches=["main"]),
         gh.on_pull_request(branches=["main"]),
-        gh.on_schedule("0 2 * * *")  # Daily at 2 AM
-    ]
+        gh.on_schedule("0 2 * * *"),  # Daily at 2 AM
+    ],
 )
 ```
 

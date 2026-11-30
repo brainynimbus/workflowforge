@@ -1,9 +1,9 @@
 """Provision locked Markdown tooling and run the local pre-commit hook."""
 
-from pathlib import Path
 import shutil
 import subprocess  # nosec B404 - fixed executables, no shell
 import sys
+from pathlib import Path
 
 
 def main() -> int:

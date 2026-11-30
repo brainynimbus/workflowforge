@@ -17,23 +17,30 @@ from .execution import (
 )
 from .job import Job
 from .reusable_workflows import (
-    call_workflow,
     Concurrency,
-    on_workflow_call,
     ReusableWorkflowJob,
     WorkflowCallInput,
     WorkflowCallOutput,
     WorkflowCallSecret,
     WorkflowCallTrigger,
+    call_workflow,
+    on_workflow_call,
 )
-from .secrets import github_context, GitHubContext, Secret, secret, Variable, variable
-from .step import action, ActionStep, run, RunStep, Step, StepOptions
-from .strategy import Matrix, matrix, Strategy, strategy
+from .secrets import GitHubContext, Secret, Variable, github_context, secret, variable
+from .step import ActionStep, RunStep, Step, StepOptions, action, run
+from .strategy import Matrix, Strategy, matrix, strategy
 from .triggers import (
     ActivityTrigger,
     DispatchInput,
     ImageVersionTrigger,
     MergeGroupTrigger,
+    PullRequestTargetTrigger,
+    PullRequestTrigger,
+    PushTrigger,
+    ReleaseTrigger,
+    ScheduleTrigger,
+    WorkflowDispatchTrigger,
+    WorkflowRunTrigger,
     on_event,
     on_image_version,
     on_merge_group,
@@ -44,13 +51,6 @@ from .triggers import (
     on_schedule,
     on_workflow_dispatch,
     on_workflow_run,
-    PullRequestTargetTrigger,
-    PullRequestTrigger,
-    PushTrigger,
-    ReleaseTrigger,
-    ScheduleTrigger,
-    WorkflowDispatchTrigger,
-    WorkflowRunTrigger,
 )
 from .workflow import Workflow
 
