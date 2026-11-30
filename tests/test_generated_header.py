@@ -3,11 +3,11 @@
 import pytest
 from ruamel.yaml import YAML
 
+from workflowforge import PinningWarning, SecurityWarning
 from workflowforge import aws_codebuild as cb
 from workflowforge import azure_devops as ado
 from workflowforge import github_actions as gh
 from workflowforge import jenkins_platform as jenkins
-from workflowforge import PinningWarning, SecurityWarning
 from workflowforge.generated_header import generated_header
 
 APPROVED = r"""#     __________________________

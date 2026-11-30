@@ -37,13 +37,13 @@ _configure_logging()
 
 __version__ = "2.1.0"
 __all__ = [
-    "github_actions",
-    "jenkins_platform",
+    "Diagnostic",
+    "PinningWarning",
+    "SecurityWarning",
+    "ValidationError",
+    "ValidationResult",
     "aws_codebuild",
     "azure_devops",
-    "PinningWarning",
-    "Diagnostic",
-    "ValidationResult",
-    "ValidationError",
-    "SecurityWarning",
+    "github_actions",
+    "jenkins_platform",
 ]

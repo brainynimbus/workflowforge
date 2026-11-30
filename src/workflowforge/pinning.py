@@ -1,12 +1,12 @@
 """Offline, advisory checks for immutable pipeline dependency references."""
 
+import re
+import shlex
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-import re
-import shlex
 from typing import Any
-import warnings
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 

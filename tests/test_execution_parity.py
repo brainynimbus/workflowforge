@@ -1,11 +1,11 @@
 """Native runner, token, environment and container regressions."""
 
-from pydantic import ValidationError as ModelError
 import pytest
+from pydantic import ValidationError as ModelError
 from ruamel.yaml import YAML
 
-from workflowforge import github_actions as gh
 from workflowforge import PinningWarning, SecurityWarning, ValidationError
+from workflowforge import github_actions as gh
 from workflowforge.execution_validation import validate_execution
 
 IMAGE = "alpine@sha256:" + "a" * 64

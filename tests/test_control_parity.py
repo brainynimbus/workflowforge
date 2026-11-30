@@ -1,11 +1,11 @@
 """Native execution controls and expression parser regressions."""
 
-from pydantic import ValidationError as ModelError
 import pytest
+from pydantic import ValidationError as ModelError
 from ruamel.yaml import YAML
 
-from workflowforge import github_actions as gh
 from workflowforge import ValidationError
+from workflowforge import github_actions as gh
 from workflowforge.control_validation import (
     validate_job_controls,
     validate_step_controls,

@@ -1,9 +1,9 @@
 """Common offline validation contracts and provider-specific checks."""
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
-import re
 from typing import Any, Literal
 
 from ruamel.yaml import YAML
