@@ -12,16 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Bug Fixes
 
 - **jenkins**: Isolate matrix example output
-  ([`f3952e4`](https://github.com/brainynimbus/workflowforge/commit/f3952e47c16454fa1ce7b1f69fc7e6937be28042))
+    ([`f3952e4`](https://github.com/brainynimbus/workflowforge/commit/f3952e47c16454fa1ce7b1f69fc7e6937be28042))
 
 ### Features
 
 - **azure-devops**: Expand typed pipeline parity
-  ([`c28c746`](https://github.com/brainynimbus/workflowforge/commit/c28c7463efc63cd32f5c62e3d0802b9739ec8c7b))
+    ([`c28c746`](https://github.com/brainynimbus/workflowforge/commit/c28c7463efc63cd32f5c62e3d0802b9739ec8c7b))
 
 - **jenkins**: Expand declarative pipeline parity
-  ([`f94c75f`](https://github.com/brainynimbus/workflowforge/commit/f94c75fac2ac0a65836e302641837e2a949c9cad))
-
+    ([`f94c75f`](https://github.com/brainynimbus/workflowforge/commit/f94c75fac2ac0a65836e302641837e2a949c9cad))
 
 ## v2.0.0 (2026-11-29)
 
