@@ -1,7 +1,7 @@
 """AWS CodeBuild BuildSpec generation for WorkflowForge."""
 
-from io import StringIO
 import logging
+from io import StringIO
 from pathlib import Path
 from typing import Any, Self
 
@@ -26,7 +26,7 @@ from .codebuild_validation import ReportFormat as ReportFormat
 from .documentation import generate_workflow_readme
 from .generated_header import generated_header
 from .pinning import annotate_codebuild
-from .pipeline_validation import render_validated, ValidationResult
+from .pipeline_validation import ValidationResult, render_validated
 from .security import security_comments
 from .visualization import visualizer
 

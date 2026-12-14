@@ -3,7 +3,6 @@
 from typing import Any
 
 from .jenkins_declarative import (
-    groovy,
     JenkinsAgent,
     JenkinsCredential,
     JenkinsMatrix,
@@ -12,6 +11,7 @@ from .jenkins_declarative import (
     JenkinsStage,
     JenkinsStageDirectives,
     JenkinsWhen,
+    groovy,
 )
 from .pinning import (
     check_image,

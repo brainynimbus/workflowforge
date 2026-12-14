@@ -115,7 +115,7 @@ class Job(BaseModel):
         data = super().model_dump(**kwargs)
 
         # Serialize steps using to_dict().
-        if "steps" in data and data["steps"]:
+        if data.get("steps"):
             data["steps"] = [step.to_dict() for step in self.steps]
 
         # Serialize environment objects.
