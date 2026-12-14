@@ -5,11 +5,11 @@ import warnings
 import pytest
 import yaml
 
+from workflowforge import PinningWarning
 from workflowforge import aws_codebuild as cb
 from workflowforge import azure_devops as ado
 from workflowforge import github_actions as gh
 from workflowforge import jenkins_platform as jenkins
-from workflowforge import PinningWarning
 from workflowforge.jenkins_plugins import docker_run, git_checkout
 from workflowforge.pinning import check_action, check_image, check_shell_dependencies
 from workflowforge.templates import (

@@ -1,10 +1,10 @@
 """Structural checks for the supported Azure Pipelines YAML inventory."""
 
-from graphlib import CycleError, TopologicalSorter
 import re
+from graphlib import CycleError, TopologicalSorter
 from typing import Any, Protocol
 
-from .azure_structure import HOOKS, lifecycle_hooks, SHELL_FIELDS, STRATEGIES
+from .azure_structure import HOOKS, SHELL_FIELDS, STRATEGIES, lifecycle_hooks
 
 
 class Checks(Protocol):

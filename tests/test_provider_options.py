@@ -1,7 +1,7 @@
 """Regression tests for optional provider fields and rendering."""
 
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 import pytest
 from ruamel.yaml import YAML

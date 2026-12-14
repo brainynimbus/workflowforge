@@ -1,11 +1,11 @@
 """Native reusable workflow API, serialization, and validation regressions."""
 
-from pydantic import ValidationError as ModelError
 import pytest
+from pydantic import ValidationError as ModelError
 from ruamel.yaml import YAML
 
-from workflowforge import github_actions as gh
 from workflowforge import ValidationError
+from workflowforge import github_actions as gh
 from workflowforge.reusable_validation import (
     validate_call_job,
     validate_call_trigger,

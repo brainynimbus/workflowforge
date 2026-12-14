@@ -1,11 +1,11 @@
 """AWS buildspec parity and regression tests."""
 
-from pydantic import ValidationError as ModelError
 import pytest
+from pydantic import ValidationError as ModelError
 from ruamel.yaml import YAML
 
-from workflowforge import aws_codebuild as cb
 from workflowforge import ValidationError
+from workflowforge import aws_codebuild as cb
 from workflowforge.codebuild_validation import validate_codebuild_extensions
 from workflowforge.pipeline_validation import render_validated
 
@@ -588,7 +588,9 @@ def test_native_version_environment(version, env_key, variables_key, tmp_path):
 def test_version_schema_rejects_wrong_environment(version, environment, location):
     _, result = render_validated(
         "codebuild",
-        lambda: f'version: "{version}"\n{environment}\nphases: {{build: {{commands: [echo ok]}}}}\n',
+        lambda: (
+            f'version: "{version}"\n{environment}\nphases: {{build: {{commands: [echo ok]}}}}\n'
+        ),
     )
     assert any(
         d.location == location and d.code == "CODEBUILD_SCHEMA" for d in result.errors
