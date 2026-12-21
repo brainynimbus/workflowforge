@@ -1,13 +1,13 @@
 """Conservative offline checks for insecure pipeline configuration."""
 
+import re
+import shlex
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-import re
-import shlex
 from typing import Any
-import warnings
 
 from .azure_structure import shell_entries, walk_nodes
 from .reusable_workflows import expression_contexts
@@ -170,7 +170,7 @@ class _Scan:
         if re.search(
             r"(?:^|[_-])(?:id|name|ref|reference|file|path|type)(?:$|[_-])",
             normalized,
-            re.I,
+            re.IGNORECASE,
         ):
             return
         if (

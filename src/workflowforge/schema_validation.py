@@ -192,7 +192,7 @@ def validate_yaml_syntax(yaml_content: str) -> list[str]:
         yaml = YAML(typ="safe")
         yaml.load(yaml_content)
     except Exception as e:
-        errors.append(f"YAML syntax error: {str(e)}")
+        errors.append(f"YAML syntax error: {e!s}")
     return errors
 
 
@@ -212,6 +212,6 @@ def validate_workflow_yaml(yaml_content: str) -> list[str]:
         schema_errors = validate_github_actions_schema(workflow_dict)
         errors.extend(schema_errors)
     except Exception as e:
-        errors.append(f"Validation error: {str(e)}")
+        errors.append(f"Validation error: {e!s}")
 
     return errors

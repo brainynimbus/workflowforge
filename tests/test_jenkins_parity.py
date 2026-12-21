@@ -1,7 +1,7 @@
 """Test typed Declarative Pipeline features and their offline validation."""
 
-from pydantic import ValidationError as PydanticValidationError
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
 from workflowforge import jenkins_platform as j
 from workflowforge.jenkins_declarative import groovy
