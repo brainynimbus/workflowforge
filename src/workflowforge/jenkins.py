@@ -8,9 +8,6 @@ from pydantic import BaseModel, Field
 
 from .documentation import generate_workflow_readme
 from .generated_header import generated_header
-from .jenkins_declarative import (
-    groovy,
-)
 from .jenkins_declarative import JenkinsAgent as JenkinsAgent
 from .jenkins_declarative import JenkinsAxis as JenkinsAxis
 from .jenkins_declarative import JenkinsCondition as JenkinsCondition
@@ -31,6 +28,9 @@ from .jenkins_declarative import JenkinsTimeout as JenkinsTimeout
 from .jenkins_declarative import JenkinsTriggers as JenkinsTriggers
 from .jenkins_declarative import JenkinsUpstream as JenkinsUpstream
 from .jenkins_declarative import JenkinsWhen as JenkinsWhen
+from .jenkins_declarative import (
+    groovy,
+)
 from .jenkins_render import (
     agent_lines,
     block,
@@ -42,7 +42,7 @@ from .jenkins_render import (
     tools_lines,
 )
 from .pinning import check_library, collect_pinning_diagnostics, pinning_comments
-from .pipeline_validation import render_validated, ValidationResult
+from .pipeline_validation import ValidationResult, render_validated
 from .security import security_comments
 from .visualization import visualizer
 

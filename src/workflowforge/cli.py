@@ -1,17 +1,17 @@
 """Compile trusted Python pipeline definitions from the command line."""
 
 import argparse
-from collections.abc import Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
 import importlib
 import logging
-from pathlib import Path
 import runpy
 import shutil
 import sys
-from types import ModuleType
 import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from types import ModuleType
 
 from . import __version__
 from .azure_devops import ADOPipeline

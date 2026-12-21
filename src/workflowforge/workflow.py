@@ -1,10 +1,10 @@
 """Define GitHub Actions workflows."""
 
-from io import StringIO
 import logging
 import os
-from pathlib import Path
 import shutil
+from io import StringIO
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -16,7 +16,7 @@ from .execution import Defaults, Env, EnvValue, TokenPermissions
 from .generated_header import generated_header
 from .job import Job
 from .pinning import annotate_github_actions
-from .pipeline_validation import render_validated, ValidationResult
+from .pipeline_validation import ValidationResult, render_validated
 from .reusable_workflows import CacheMode, Concurrency, ReusableWorkflowJob
 from .security import security_comments
 from .triggers import Trigger

@@ -2,7 +2,7 @@
 
 import yaml
 
-from workflowforge.codebuild import artifacts, BuildEnvironment, buildspec, phase
+from workflowforge.codebuild import BuildEnvironment, artifacts, buildspec, phase
 
 
 def environment():

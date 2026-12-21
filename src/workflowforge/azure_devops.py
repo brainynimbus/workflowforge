@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from io import StringIO
 import logging
 import os
-from pathlib import Path
 import shutil
+from io import StringIO
+from pathlib import Path
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, SerializeAsAny, StrictBool, StrictInt
@@ -15,7 +15,7 @@ from ruamel.yaml import YAML
 
 from .generated_header import generated_header
 from .pinning import annotate_azure_devops
-from .pipeline_validation import render_validated, ValidationResult
+from .pipeline_validation import ValidationResult, render_validated
 from .security import security_comments
 
 logger = logging.getLogger(__name__)
